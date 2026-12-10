@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Турнирная · Управление турнирами</title>
+  <link rel="stylesheet" href="/styles.css">
+  <script src="/app.js" defer></script>
+</head>
+<body>
+  <aside class="sidebar">
+    <div class="brand"><span class="brand-mark" aria-hidden="true">⌘</span> Турнирная</div>
+    <nav aria-label="Список турниров">
+      <h2>Турниры</h2>
+      <div id="tournament-list" class="tournament-list"></div>
+      <button id="new-tournament" class="new-button" type="button"><span aria-hidden="true">＋</span> Новый турнир</button>
+    </nav>
+  </aside>
+  <main>
+    <div class="page">
+      <header class="overview" id="overview" hidden>
+        <div class="title-row">
+          <div>
+            <p class="format">На выбывание</p>
+            <h1 id="tournament-name"></h1>
+          </div>
+          <span class="badge" id="tournament-status"></span>
+        </div>
+        <dl class="stats">
+          <div><dt>Участники</dt><dd id="player-count"></dd></div>
+          <div><dt>Сыграно матчей</dt><dd id="match-count"></dd></div>
+          <div><dt>Победитель</dt><dd id="champion"></dd></div>
+        </dl>
+      </header>
+      <p id="load-status" class="notice" role="status">Загружаем турниры…</p>
+      <section id="workspace" class="workspace" hidden>
+        <div class="views" role="group" aria-label="Раздел турнира">
+          <button type="button" id="bracket-tab" aria-pressed="true" aria-controls="bracket-panel">Турнирная сетка</button>
+          <button type="button" id="players-tab" aria-pressed="false" aria-controls="players-panel">Участники</button>
+        </div>
+        <section id="bracket-panel" aria-label="Турнирная сетка"></section>
+        <section id="players-panel" class="players-panel" aria-label="Участники" hidden></section>
+      </section>
+    </div>
+  </main>
+  <dialog id="editor" aria-labelledby="editor-heading">
+    <form id="editor-form">
+      <div class="dialog-heading">
+        <h2 id="editor-heading"></h2>
+        <button id="dialog-close" class="close-button" type="button" aria-label="Закрыть">×</button>
+      </div>
+      <div id="editor-fields"></div>
+      <p id="editor-error" class="error" role="alert" hidden></p>
+      <div class="dialog-actions">
+        <button id="dialog-cancel" class="secondary" type="button">Отмена</button>
+        <button id="editor-submit" class="primary" type="submit"></button>
+      </div>
+    </form>
+  </dialog>
+</body>
+</html>

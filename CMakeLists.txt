@@ -46,3 +46,9 @@ add_custom_target(copy_web ALL
         "${CMAKE_CURRENT_SOURCE_DIR}/web" "$<TARGET_FILE_DIR:tournament_server>/web"
     VERBATIM)
 add_dependencies(tournament_server copy_web)
+
+option(BUILD_TESTING "Build the tournament test suite" OFF)
+include(CTest)
+if(BUILD_TESTING)
+    add_subdirectory(tests)
+endif()

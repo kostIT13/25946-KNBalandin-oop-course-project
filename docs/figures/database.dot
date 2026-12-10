@@ -1,0 +1,29 @@
+digraph Database {
+  graph [rankdir=TB, bgcolor="#ffffff", pad=0.25, nodesep=0.32, ranksep=0.48, labelloc=t, label="SQLite relationships", fontname="Arial", fontsize=19, fontcolor="#153630"];
+  node [shape=box, style="rounded,filled", fontname="Arial", fontsize=10, margin="0.13,0.1", color="#a9c5bc", fillcolor="#eef8f3", fontcolor="#153630"];
+  edge [fontname="Arial", fontsize=8, color="#51796e", fontcolor="#3d655c", arrowsize=0.65];
+
+  players [label="players\nPK id"];
+  teams [label="teams\nPK id"];
+  tournaments [label="tournaments\nPK id", fillcolor="#dcefe9"];
+  members [label="team_members\nPK (team_id, player_id)"];
+  entries [label="tournament_entries\nPK (tournament_id, position)"];
+  scores [label="match_scores\nPK (tournament_id, match_id)"];
+  schedule [label="match_schedule\nPK (tournament_id, match_id)"];
+  games [label="match_games\nPK (tournament_id, match_id,\nposition)"];
+  audit [label="audit_log\nPK id"];
+
+  { rank=same; players; teams; tournaments }
+  { rank=same; members; entries; scores }
+  { rank=same; audit; schedule; games }
+
+  players -> members [label="player_id"];
+  teams -> members [label="team_id"];
+  players -> entries [label="player_id?"];
+  teams -> entries [label="team_id?"];
+  tournaments -> entries [label="tournament_id"];
+  tournaments -> scores;
+  tournaments -> schedule [minlen=2];
+  tournaments -> games [minlen=2];
+  tournaments -> audit [label="tournament_id?", minlen=2];
+}

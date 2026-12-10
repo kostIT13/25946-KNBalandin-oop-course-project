@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="720" height="286" viewBox="0 0 720 286" role="img" aria-labelledby="title description">
+<title id="title">Automated test inventory</title>
+<desc id="description">Domain rules: 7, SQLite storage: 3, HTTP scenarios: 4, Frontend CSV: 1</desc>
+<rect width="720" height="286" rx="14" fill="#ffffff"/>
+<g font-family="Arial, Helvetica, sans-serif">
+<text x="32" y="38" text-anchor="start" font-size="22" fill="#153630" font-weight="700">Automated test inventory</text>
+<text x="32" y="65" text-anchor="start" font-size="13" fill="#49685f">15 registrations in the configured CTest build</text>
+<text x="32" y="108" text-anchor="start" font-size="13" fill="#153630">Domain rules</text>
+<rect x="167" y="93" width="445" height="22" rx="4" fill="#287c6b"/>
+<text x="624" y="108" text-anchor="start" font-size="13" fill="#153630" font-weight="700">7</text>
+<text x="32" y="146" text-anchor="start" font-size="13" fill="#153630">SQLite storage</text>
+<rect x="167" y="131" width="191" height="22" rx="4" fill="#287c6b"/>
+<text x="370" y="146" text-anchor="start" font-size="13" fill="#153630" font-weight="700">3</text>
+<text x="32" y="184" text-anchor="start" font-size="13" fill="#153630">HTTP scenarios</text>
+<rect x="167" y="169" width="254" height="22" rx="4" fill="#287c6b"/>
+<text x="433" y="184" text-anchor="start" font-size="13" fill="#153630" font-weight="700">4</text>
+<text x="32" y="222" text-anchor="start" font-size="13" fill="#153630">Frontend CSV</text>
+<rect x="167" y="207" width="64" height="22" rx="4" fill="#287c6b"/>
+<text x="243" y="222" text-anchor="start" font-size="13" fill="#153630" font-weight="700">1</text>
+<text x="32" y="266" text-anchor="start" font-size="13" fill="#49685f">Counts show test cases rather than a code coverage percentage.</text>
+</g>
+</svg>

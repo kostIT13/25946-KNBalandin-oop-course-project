@@ -1,0 +1,47 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="720" height="423" viewBox="0 0 720 423" role="img" aria-labelledby="title description">
+<title id="title">Fixture count by format</title>
+<desc id="description">At 32 entries: 496 round-robin matches, 119 four-group matches with playoffs, and 31 elimination matches.</desc>
+<rect width="720" height="423" rx="14" fill="#ffffff"/>
+<g font-family="Arial, Helvetica, sans-serif">
+<text x="32" y="38" text-anchor="start" font-size="22" fill="#153630" font-weight="700">Fixture count by format</text>
+<text x="32" y="65" text-anchor="start" font-size="13" fill="#49685f">Scheduled matches, excluding byes and individual series games</text>
+<path d="M70 322.0 L670 322.0" stroke="#d5e5de" fill="none"/>
+<text x="59" y="326.0" text-anchor="end" font-size="13" fill="#49685f">0</text>
+<path d="M70 274.0 L670 274.0" stroke="#d5e5de" fill="none"/>
+<text x="59" y="278.0" text-anchor="end" font-size="13" fill="#49685f">100</text>
+<path d="M70 226.0 L670 226.0" stroke="#d5e5de" fill="none"/>
+<text x="59" y="230.0" text-anchor="end" font-size="13" fill="#49685f">200</text>
+<path d="M70 178.0 L670 178.0" stroke="#d5e5de" fill="none"/>
+<text x="59" y="182.0" text-anchor="end" font-size="13" fill="#49685f">300</text>
+<path d="M70 130.0 L670 130.0" stroke="#d5e5de" fill="none"/>
+<text x="59" y="134.0" text-anchor="end" font-size="13" fill="#49685f">400</text>
+<path d="M70 82.0 L670 82.0" stroke="#d5e5de" fill="none"/>
+<text x="59" y="86.0" text-anchor="end" font-size="13" fill="#49685f">500</text>
+<path d="M70 322 L70 328" stroke="#d5e5de" fill="none"/>
+<text x="70" y="347" text-anchor="middle" font-size="13" fill="#49685f">2</text>
+<path d="M190 322 L190 328" stroke="#d5e5de" fill="none"/>
+<text x="190" y="347" text-anchor="middle" font-size="13" fill="#49685f">8</text>
+<path d="M350 322 L350 328" stroke="#d5e5de" fill="none"/>
+<text x="350" y="347" text-anchor="middle" font-size="13" fill="#49685f">16</text>
+<path d="M510 322 L510 328" stroke="#d5e5de" fill="none"/>
+<text x="510" y="347" text-anchor="middle" font-size="13" fill="#49685f">24</text>
+<path d="M670 322 L670 328" stroke="#d5e5de" fill="none"/>
+<text x="670" y="347" text-anchor="middle" font-size="13" fill="#49685f">32</text>
+<text x="670" y="370" text-anchor="end" font-size="13" fill="#49685f" font-weight="700">Entries</text>
+<polyline points="70,321.52 90,320.56 110,319.12 130,317.20 150,314.80 170,311.92 190,308.56 210,304.72 230,300.40 250,295.60 270,290.32 290,284.56 310,278.32 330,271.60 350,264.40 370,256.72 390,248.56 410,239.92 430,230.80 450,221.20 470,211.12 490,200.56 510,189.52 530,178.00 550,166.00 570,153.52 590,140.56 610,127.12 630,113.20 650,98.80 670,83.92" fill="none" stroke="#155e53" stroke-width="3"/>
+<circle cx="670" cy="83.92000000000002" r="4" fill="#155e53"/>
+<text x="659" y="75.92000000000002" text-anchor="end" font-size="13" fill="#155e53" font-weight="700">496</text>
+<rect x="70" y="391" width="23" height="4" fill="#155e53"/>
+<text x="102" y="398" text-anchor="start" font-size="13" fill="#153630">Round robin</text>
+<polyline points="190,316.72 210,315.76 230,314.80 250,313.84 270,312.88 290,311.44 310,310.00 330,308.56 350,307.12 370,305.20 390,303.28 410,301.36 430,299.44 450,297.04 470,294.64 490,292.24 510,289.84 530,286.96 550,284.08 570,281.20 590,278.32 610,274.96 630,271.60 650,268.24 670,264.88" fill="none" stroke="#a84d24" stroke-width="3"/>
+<circle cx="670" cy="264.88" r="4" fill="#a84d24"/>
+<text x="659" y="256.88" text-anchor="end" font-size="13" fill="#a84d24" font-weight="700">119</text>
+<rect x="242" y="391" width="23" height="4" fill="#a84d24"/>
+<text x="274" y="398" text-anchor="start" font-size="13" fill="#153630">Four groups + playoffs</text>
+<polyline points="70,321.52 90,321.04 110,320.56 130,320.08 150,319.60 170,319.12 190,318.64 210,318.16 230,317.68 250,317.20 270,316.72 290,316.24 310,315.76 330,315.28 350,314.80 370,314.32 390,313.84 410,313.36 430,312.88 450,312.40 470,311.92 490,311.44 510,310.96 530,310.48 550,310.00 570,309.52 590,309.04 610,308.56 630,308.08 650,307.60 670,307.12" fill="none" stroke="#3b5294" stroke-width="3"/>
+<circle cx="670" cy="307.12" r="4" fill="#3b5294"/>
+<text x="659" y="299.12" text-anchor="end" font-size="13" fill="#3b5294" font-weight="700">31</text>
+<rect x="486" y="391" width="23" height="4" fill="#3b5294"/>
+<text x="518" y="398" text-anchor="start" font-size="13" fill="#153630">Single elimination</text>
+</g>
+</svg>

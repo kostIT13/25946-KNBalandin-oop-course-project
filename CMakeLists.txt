@@ -52,3 +52,20 @@ include(CTest)
 if(BUILD_TESTING)
     add_subdirectory(tests)
 endif()
+
+option(BUILD_DOCS "Enable the Doxygen HTML documentation target" OFF)
+if(BUILD_DOCS)
+    find_package(Doxygen 1.9.4 REQUIRED OPTIONAL_COMPONENTS dot)
+    set(BOARD_DOCS_HAVE_DOT NO)
+    set(BOARD_DOCS_DOT_PATH "")
+    if(Doxygen_dot_FOUND)
+        set(BOARD_DOCS_HAVE_DOT YES)
+        get_filename_component(BOARD_DOCS_DOT_PATH "${DOXYGEN_DOT_EXECUTABLE}" DIRECTORY)
+    endif()
+    configure_file(docs/Doxyfile.in "${CMAKE_CURRENT_BINARY_DIR}/Doxyfile" @ONLY)
+    add_custom_target(docs
+        COMMAND Doxygen::doxygen "${CMAKE_CURRENT_BINARY_DIR}/Doxyfile"
+        WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}"
+        COMMENT "Generating Tournament Board documentation with Doxygen"
+        VERBATIM)
+endif()

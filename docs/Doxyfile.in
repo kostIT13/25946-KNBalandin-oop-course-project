@@ -1,0 +1,38 @@
+PROJECT_NAME           = "Tournament Board"
+PROJECT_BRIEF          = "Organizer guide and C++ reference"
+OUTPUT_DIRECTORY       = "@CMAKE_CURRENT_BINARY_DIR@/docs"
+FULL_PATH_NAMES        = YES
+STRIP_FROM_PATH        = "@CMAKE_CURRENT_SOURCE_DIR@"
+INPUT                  = src \
+                         docs/index.md \
+                         docs/operations.md \
+                         docs/architecture.md \
+                         docs/data-model.md \
+                         docs/tournament-formats.md \
+                         docs/http-api.md \
+                         docs/testing.md
+RECURSIVE              = YES
+FILE_PATTERNS          = *.hpp *.cpp *.md
+IMAGE_PATH             = docs/figures
+USE_MDFILE_AS_MAINPAGE = docs/index.md
+MARKDOWN_SUPPORT       = YES
+EXTRACT_ALL            = YES
+EXTRACT_PRIVATE        = NO
+SOURCE_BROWSER         = YES
+REFERENCED_BY_RELATION = YES
+REFERENCES_RELATION    = YES
+GENERATE_HTML          = YES
+GENERATE_TREEVIEW      = YES
+GENERATE_LATEX         = NO
+HAVE_DOT               = @BOARD_DOCS_HAVE_DOT@
+DOT_PATH               = "@BOARD_DOCS_DOT_PATH@"
+DOT_IMAGE_FORMAT       = svg
+INTERACTIVE_SVG        = YES
+CLASS_GRAPH            = YES
+COLLABORATION_GRAPH    = YES
+INCLUDE_GRAPH          = YES
+INCLUDED_BY_GRAPH      = NO
+DOT_GRAPH_MAX_NODES    = 24
+QUIET                  = YES
+WARN_IF_DOC_ERROR      = YES
+WARN_AS_ERROR          = FAIL_ON_WARNINGS

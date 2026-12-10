@@ -1,0 +1,18 @@
+digraph Correction {
+  graph [rankdir=TB, bgcolor="#ffffff", pad=0.25, nodesep=0.35, ranksep=0.38, labelloc=t, label="Result correction workflow", fontname="Arial", fontsize=19, fontcolor="#153630"];
+  node [shape=box, style="rounded,filled", fontname="Arial", fontsize=10, margin="0.14,0.1", color="#a9c5bc", fillcolor="#eef8f3", fontcolor="#153630"];
+  edge [fontname="Arial", fontsize=9, color="#51796e", fontcolor="#3d655c", arrowsize=0.65];
+
+  proposed [label="Organizer proposes a result"];
+  preview [label="Preview computes the confirmation token\nand lists affected results"];
+  confirm [shape=diamond, style=filled, fillcolor="#fff4d8", color="#d4b87b", label="Current token\nmatches?"];
+  refuse [label="Reject the request\nRefresh the preview", fillcolor="#fff4d8", color="#d4b87b"];
+  apply [label="Apply the result\nClear dependent scores or series if required\nPreserve affected fixtures' schedule details"];
+  save [label="Commit the tournament and audit event\nin one SQLite transaction", fillcolor="#dcefe9"];
+
+  proposed -> preview -> confirm;
+  confirm -> refuse [label="no"];
+  confirm -> apply [label="yes"];
+  apply -> save;
+  { rank=same; refuse; apply }
+}

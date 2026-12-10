@@ -1,0 +1,38 @@
+digraph Architecture {
+  graph [rankdir=TB, newrank=true, bgcolor="#ffffff", pad=0.25, nodesep=0.34, ranksep=0.40, fontname="Arial", labelloc=t, label="Runtime architecture", fontsize=19, fontcolor="#153630"];
+  node [shape=box, style="rounded,filled", fontname="Arial", fontsize=11, margin="0.16,0.12", color="#a9c5bc", fillcolor="#eef8f3", fontcolor="#153630"];
+  edge [fontname="Arial", fontsize=9, color="#51796e", fontcolor="#3d655c", arrowsize=0.7];
+
+  organizer [label="Organizer browser\nHTML, CSS and JavaScript"];
+  spectator [label="Spectator browser\nPolling and display"];
+  database [shape=cylinder, label="SQLite file\nSchema version 3", fillcolor="#dcefe9"];
+
+  subgraph cluster_local {
+    label="Organizer process · loopback only";
+    fontname="Arial"; fontsize=11; color="#a9c5bc"; style=rounded;
+    http [label="HTTP listener\nBounded worker pool"];
+    app [label="Application and actions\nSerial access to SQLite"];
+    store [label="TournamentStore\nWrite transactions"];
+    domain [label="Tournament model\nFixtures, standings and results"];
+    { rank=same; app; domain }
+    http -> app;
+    app -> store;
+    app -> domain [label="rules", constraint=false];
+  }
+
+  subgraph cluster_viewer {
+    label="Optional spectator process · IPv4 network";
+    fontname="Arial"; fontsize=11; color="#a9c5bc"; style=rounded;
+    viewer [label="HTTP listener\nGET routes"];
+    read [label="TournamentStore\nRead-only connection"];
+    viewer -> read;
+  }
+
+  { rank=same; organizer; spectator }
+  { rank=same; store; read }
+
+  organizer -> http [label="GET / POST"];
+  spectator -> viewer [label="GET"];
+  store -> database [label="read / write"];
+  read -> database [label="read"];
+}

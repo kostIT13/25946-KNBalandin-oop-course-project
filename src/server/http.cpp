@@ -1,4 +1,5 @@
 #include "http.hpp"
+#include "connection_pool.hpp"
 
 #include <algorithm>
 #include <charconv>
@@ -11,6 +12,7 @@
 #include <winsock2.h>
 #include <ws2tcpip.h>
 #else
+#include <arpa/inet.h>
 #include <netinet/in.h>
 #include <sys/socket.h>
 #include <unistd.h>
@@ -81,7 +83,7 @@ void reply(Handle socket, const Response& response) {
     }
 }
 
-Response process(Handle socket, unsigned short port,
+Response process(Handle socket, unsigned short port, bool spectators,
                  const std::function<Response(const Request&)>& handler) {
     std::string data;
     char buffer[4096];
@@ -120,11 +122,17 @@ Response process(Handle socket, unsigned short port,
             return plain(400, "Duplicate header");
     }
     const auto suffix = ":" + std::to_string(port);
-    if (fields["host"] != "127.0.0.1" + suffix && fields["host"] != "localhost" + suffix)
+    const auto host = fields["host"];
+    in_addr address{};
+    const bool hasPort = host.size() > suffix.size() && host.compare(host.size() - suffix.size(), suffix.size(), suffix) == 0;
+    const auto ip = hasPort ? host.substr(0, host.size() - suffix.size()) : "";
+    if (host != "127.0.0.1" + suffix && host != "localhost" + suffix &&
+        !(spectators && inet_pton(AF_INET, ip.c_str(), &address) == 1))
         return plain(403, "Use the local application address");
     if (fields.count("transfer-encoding")) return plain(400, "Unsupported body framing");
     if (request.method != "GET" && request.method != "POST")
         return plain(405, "Unsupported method");
+    if (spectators && request.method != "GET") return plain(405, "Read-only spectator service");
     std::size_t length = 0;
     if (const auto found = fields.find("content-length"); found != fields.end()) {
         const auto& value = found->second;
@@ -178,7 +186,7 @@ Form readForm(const std::string& body) {
     return fields;
 }
 
-void serve(unsigned short port, const std::function<Response(const Request&)>& handler) {
+void serve(unsigned short port, bool spectators, const std::function<Response(const Request&)>& handler) {
 #ifdef _WIN32
     [[maybe_unused]] Network network;
 #endif
@@ -187,14 +195,14 @@ void serve(unsigned short port, const std::function<Response(const Request&)>& h
     sockaddr_in address{};
     address.sin_family = AF_INET;
     address.sin_port = htons(port);
-    address.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
+    address.sin_addr.s_addr = htonl(spectators ? INADDR_ANY : INADDR_LOOPBACK);
     if (bind(listener.get(), reinterpret_cast<sockaddr*>(&address), sizeof(address)) != 0 ||
         listen(listener.get(), 16) != 0)
         throw std::runtime_error("Cannot listen on port " + std::to_string(port));
-    std::cout << "Tournament Board: http://127.0.0.1:" << port << "/\n" << std::flush;
-    while (true) {
-        Socket client(accept(listener.get(), nullptr, nullptr));
-        if (client.get() == invalid) throw std::runtime_error("Cannot accept connection");
+    std::cout << (spectators ? "Spectator view: " : "Tournament Board: ")
+              << "http://127.0.0.1:" << port << "/\n" << std::flush;
+    const auto serveClient = [&](Handle handle) {
+        Socket client(handle);
 #ifdef _WIN32
         const DWORD timeout = 3000;
         const auto* setting = reinterpret_cast<const char*>(&timeout);
@@ -205,11 +213,17 @@ void serve(unsigned short port, const std::function<Response(const Request&)>& h
         setsockopt(client.get(), SOL_SOCKET, SO_RCVTIMEO, setting, sizeof(timeout));
         setsockopt(client.get(), SOL_SOCKET, SO_SNDTIMEO, setting, sizeof(timeout));
         try {
-            reply(client.get(), process(client.get(), port, handler));
+            reply(client.get(), process(client.get(), port, spectators, handler));
         } catch (const std::exception& error) {
             std::cerr << error.what() << '\n';
             reply(client.get(), plain(500, "Не удалось выполнить запрос."));
         }
+    };
+    ConnectionPool<Handle> connections(serveClient);
+    while (true) {
+        const auto client = accept(listener.get(), nullptr, nullptr);
+        if (client == invalid) throw std::runtime_error("Cannot accept connection");
+        if (!connections.enqueue(client)) closeSocket(client);
     }
 }
 

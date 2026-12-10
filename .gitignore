@@ -1,3 +1,6 @@
 /build/
+/debug.log
 /tournaments.txt
 /tournaments.txt.tmp
+/tournaments.sqlite3
+/tournaments.sqlite3-*

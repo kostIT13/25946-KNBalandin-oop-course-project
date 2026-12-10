@@ -20,6 +20,6 @@ struct Response {
 
 using Form = std::map<std::string, std::string>;
 Form readForm(const std::string& body);
-void serve(unsigned short port, const std::function<Response(const Request&)>& handler);
+void serve(unsigned short port, bool spectators, const std::function<Response(const Request&)>& handler);
 
 } // namespace http

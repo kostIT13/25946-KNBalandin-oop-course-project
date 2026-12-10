@@ -1,0 +1,17 @@
+.viewer-link { display: block; color: #dcebe1; font-size: 14px; padding: 14px 12px; }
+.viewer-link:hover { color: #c8f49f; }
+.tournament-management { display: grid; justify-items: end; gap: 8px; }
+#management-actions, .compact-actions { display: flex; flex-wrap: wrap; gap: 7px; }
+#management-actions button { min-height: 34px; padding-block: 4px; }
+.round-details .table-scroll { margin-bottom: 4px; }
+.viewer { display: block; }
+.viewer .page { max-width: 1150px; }
+.viewer #viewer-select { max-width: 400px; margin-top: 20px; }
+.viewer #viewer-content { display: grid; gap: 14px; margin-top: 18px; }
+.viewer-winner { background: var(--mint); border-radius: 12px; padding: 14px 18px; font-size: 18px; font-weight: 700; }
+.group-tables { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 400px), 1fr)); gap: 12px; }
+@media (max-width: 710px) {
+  .tournament-management { justify-items: start; }
+  .viewer-link { padding: 9px 6px; }
+  .player-list li { flex-wrap: wrap; row-gap: 5px; padding-block: 6px; }
+}

@@ -4,16 +4,36 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Турнирная · Управление турнирами</title>
-  <link rel="stylesheet" href="/styles.css">
-  <script src="/app.js" defer></script>
+  <link rel="stylesheet" href="/css/base.css">
+  <link rel="stylesheet" href="/css/operations.css">
+  <script src="/js/shared/dom.js" defer></script>
+  <script src="/js/tournament/score.js" defer></script>
+  <script src="/js/tournament/panels.js" defer></script>
+  <script src="/js/tournament/league.js" defer></script>
+  <script src="/js/tournament/fixtures.js" defer></script>
+  <script src="/js/tournament/export.js" defer></script>
+  <script src="/js/tournament/operations.js" defer></script>
+  <script src="/js/catalog/statistics.js" defer></script>
+  <script src="/js/catalog/directory.js" defer></script>
+  <script src="/js/catalog/management.js" defer></script>
+  <script src="/js/app.js" defer></script>
 </head>
 <body>
   <aside class="sidebar">
     <div class="brand"><span class="brand-mark" aria-hidden="true">⌘</span> Турнирная</div>
-    <nav aria-label="Список турниров">
+    <nav aria-label="Навигация">
       <h2>Турниры</h2>
       <div id="tournament-list" class="tournament-list"></div>
       <button id="new-tournament" class="new-button" type="button"><span aria-hidden="true">＋</span> Новый турнир</button>
+      <div class="catalog-nav">
+        <h2>Справочник</h2>
+        <button id="catalog-players" class="tournament-button" type="button">Игроки</button>
+        <button id="catalog-teams" class="tournament-button" type="button">Команды</button>
+        <button id="catalog-stats" class="tournament-button" type="button">Статистика</button>
+        <button id="catalog-archive" class="tournament-button" type="button">Архив</button>
+        <button id="catalog-journal" class="tournament-button" type="button">Журнал</button>
+        <a class="viewer-link" href="/spectator" target="_blank" rel="noopener">Страница зрителя ↗</a>
+      </div>
     </nav>
   </aside>
   <main>
@@ -21,10 +41,10 @@
       <header class="overview" id="overview" hidden>
         <div class="title-row">
           <div>
-            <p class="format">На выбывание</p>
+            <p id="tournament-format" class="format">На выбывание</p>
             <h1 id="tournament-name"></h1>
           </div>
-          <span class="badge" id="tournament-status"></span>
+          <div class="tournament-management"><span class="badge" id="tournament-status"></span><div id="management-actions"></div></div>
         </div>
         <dl class="stats">
           <div><dt>Участники</dt><dd id="player-count"></dd></div>
@@ -33,13 +53,17 @@
         </dl>
       </header>
       <p id="load-status" class="notice" role="status">Загружаем турниры…</p>
+      <section id="catalog" aria-label="Справочник" hidden></section>
       <section id="workspace" class="workspace" hidden>
         <div class="views" role="group" aria-label="Раздел турнира">
           <button type="button" id="bracket-tab" aria-pressed="true" aria-controls="bracket-panel">Турнирная сетка</button>
           <button type="button" id="players-tab" aria-pressed="false" aria-controls="players-panel">Участники</button>
+          <button type="button" id="schedule-tab" aria-pressed="false" aria-controls="schedule-panel">Расписание</button>
         </div>
+        <div id="exports" class="exports" aria-label="Экспорт CSV"></div>
         <section id="bracket-panel" aria-label="Турнирная сетка"></section>
         <section id="players-panel" class="players-panel" aria-label="Участники" hidden></section>
+        <section id="schedule-panel" aria-label="Расписание матчей" hidden></section>
       </section>
     </div>
   </main>

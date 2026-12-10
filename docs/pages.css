@@ -1,0 +1,64 @@
+html {
+  --page-link-color: #166353;
+  --page-visited-link-color: #166353;
+  --header-background-color: #f0f7f3;
+  --header-separator-color: #cee3d9;
+  --nav-background-color: #f7faf8;
+  --nav-border-color: #d3e6dc;
+  --table-header-background-color: #235d51;
+}
+
+#titlearea {
+  background: #153630;
+  border-bottom: 0;
+  padding: 12px clamp(4px, 2vw, 22px);
+}
+
+#projectname {
+  color: #fff;
+  font-size: clamp(24px, 3.2vw, 34px);
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+
+#projectbrief {
+  color: #d8ece4;
+  font-size: 15px;
+}
+
+div.header {
+  border-bottom-color: #cee3d9;
+}
+
+.title {
+  color: #153630;
+  font-size: clamp(22px, 3vw, 31px);
+}
+
+div.contents {
+  max-width: 1080px;
+  margin: 22px auto 36px;
+  padding-inline: clamp(12px, 3vw, 38px);
+}
+
+div.contents p,
+div.contents li {
+  line-height: 1.65;
+}
+
+div.contents a.el {
+  text-underline-offset: 0.18em;
+}
+
+div.contents img,
+div.contents object[type="image/svg+xml"] {
+  max-width: 100%;
+}
+
+.markdownTableHeadLeft,
+.markdownTableHeadCenter,
+.markdownTableHeadRight,
+.markdownTableHeadNone {
+  background: #235d51;
+  color: #fff;
+}

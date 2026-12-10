@@ -1,6 +1,6 @@
 # Турнирная
 
-[English documentation and Doxygen build instructions](docs/index.md)
+[Documentation site and C++ reference](https://kostit13.github.io/25946-KNBalandin-oop-course-project/) · [English documentation sources](docs/index.md)
 
 Система управления турнирами на C++17 с локальным веб-интерфейсом организатора. Поддерживает круговой формат, сетку на выбывание и групповой этап с плей-офф для 2–32 игроков или команд.
 

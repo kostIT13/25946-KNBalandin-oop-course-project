@@ -1,0 +1,57 @@
+name: Publish documentation
+
+on:
+  push:
+    branches: [master]
+    paths:
+      - '.github/workflows/docs-pages.yml'
+      - 'CMakeLists.txt'
+      - 'docs/**'
+      - 'src/**'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: github-pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pages: read
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/configure-pages@v5
+      - name: Install documentation tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends doxygen graphviz libsqlite3-dev
+      - name: Build Doxygen HTML
+        run: |
+          cmake -S . -B build/docs -DBUILD_DOCS=ON
+          cmake --build build/docs --target docs
+          test -s build/docs/docs/html/index.html
+      - uses: actions/upload-pages-artifact@v4
+        with:
+          path: build/docs/docs/html
+
+  deploy:
+    if: github.ref == 'refs/heads/master'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4

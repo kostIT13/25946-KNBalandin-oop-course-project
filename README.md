@@ -1,14 +1,14 @@
-# Турнирная
+# Tournament Board
 
 [Documentation site and C++ reference](https://kostit13.github.io/25946-KNBalandin-oop-course-project/) · [English documentation sources](docs/index.md)
 
-Система управления турнирами на C++17 с локальным веб-интерфейсом организатора. Поддерживает круговой формат, сетку на выбывание и групповой этап с плей-офф для 2–32 игроков или команд.
+Tournament Board is a C++17 application for running tournaments through a local web interface. It supports round robin, single elimination, and group stages followed by playoffs for 2–32 players or teams.
 
-## Запуск
+## Build and run
 
-Нужны CMake 3.20 или новее и компилятор с поддержкой C++17. При сборке в Visual Studio проект использует SQLite из Windows SDK (`winsqlite3`). Для других компиляторов установите библиотеку SQLite3 и её заголовки, например пакет `libsqlite3-dev` на Debian и Ubuntu.
+Use CMake 3.20 or newer and a compiler with C++17 support. Visual Studio builds use SQLite from the Windows SDK (`winsqlite3`). For other compilers, install the SQLite development library and headers, such as `libsqlite3-dev` on Debian or Ubuntu.
 
-В PowerShell из папки проекта:
+Run these commands from the repository root in PowerShell with a Visual Studio generator.
 
 ```powershell
 cmake -S . -B build
@@ -16,7 +16,7 @@ cmake --build build --config Release
 .\build\Release\tournament_server.exe
 ```
 
-Для генераторов CMake с одной конфигурацией исполняемый файл находится непосредственно в `build`. Например, на Linux:
+With a single-configuration CMake generator, the executable is placed directly in `build`. These commands build and run it on Linux.
 
 ```sh
 cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
@@ -24,52 +24,54 @@ cmake --build build
 ./build/tournament_server
 ```
 
-Откройте [Турнирную](http://127.0.0.1:8080/). Сервер доступен на компьютере, где он запущен. Для остановки нажмите **Ctrl+C** в терминале.
+Open the organizer interface on the computer running the server. Press **Ctrl+C** in the terminal to stop it. [Open Tournament Board](http://127.0.0.1:8080/)
 
-Если предыдущая версия ещё запущена, остановите её перед открытием той же базы новым сервером. В этом рабочем каталоге готовая обновлённая сборка находится в `build/advanced/Release/tournament_server.exe`.
+Before opening the same database with a newer server, stop the previous version.
 
-## Как провести турнир
+## Run a tournament
 
-1. В справочнике **Игроки** добавьте игроков. В справочнике **Команды** создайте команды и добавьте игроков через кнопку **Состав**.
-2. Создайте турнир для игроков или команд и выберите формат. На вкладке **Участники** выберите записи из справочника или создайте участника прямо в турнире.
-3. Нажмите **Начать турнир** и выберите порядок списка, жеребьёвку или посев. При посеве в сетку на выбывание первые номера расходятся по разным частям сетки. Расставьте их стрелками на вкладке **Участники** до старта.
-4. На вкладке **Расписание** назначьте даты, время, длительность и площадки. При назначении проверяются пересечения по площадке и уже известным участникам, в том числе в других активных турнирах. Время вводится в едином местном времени турниров.
-5. Введите счёт в карточке матча. При необходимости нажмите **Исправить счёт**. Если в сетке на выбывание смена победителя затронет уже сыгранные матчи, приложение перечислит их и попросит подтвердить сброс результатов. Даты и площадки этих матчей сохранятся.
+The organizer interface is in Russian. The build and operations guide includes the exact button labels. [Build and operate](docs/operations.md)
 
-В круговом формате каждый играет с каждым один раз. Победа приносит 3 очка, ничья — 1. При равенстве очков сравниваются разница счёта, затем набранные голы или очки. Если равны все показатели, участники делят место. В турнире на выбывание победитель проходит дальше, а при неполной сетке часть участников пропускает первый раунд.
+1. Add players to the directory. For a team tournament, create teams and manage their rosters.
+2. Create a tournament, choose its format, and register players or teams from the directory. You can also create entries while registering.
+3. Start the tournament using the current list order, a random draw, or seeded placement where supported. Reorder entries before starting to set the seed order. Elimination seeding places the top seeds in different parts of the bracket.
+4. Assign dates, times, durations, and venues. The scheduler checks for venue and known-participant conflicts across active tournaments. Enter match times in a shared local time zone.
+5. Enter results from the match cards. If a correction changes an elimination winner, the app lists any affected completed matches and asks you to confirm the reset. Those matches keep their scheduled times and venues.
 
-Для формата **Группы и плей-офф** укажите 2, 4 или 8 групп и добавьте минимум двух участников на группу. Два лучших из каждой группы автоматически попадают в плей-офф. Если очки и счёт совпадают, выше ставится участник, который раньше идёт в списке посева или жеребьёвки. Если исправление группового результата меняет состав пар плей-офф, организатор подтверждает сброс затронутых результатов.
+In round robin, every pair plays once. A win is worth three points and a draw is worth one. Ties are broken by score difference, then by total points or goals scored in matches. Entries share a place if they remain tied. In single elimination, winners advance and some entries receive a first-round bye if the bracket is incomplete.
 
-Для матчей на выбывание можно выбрать одну игру, серию до двух побед (Bo3) или до трёх побед (Bo5). В серии сохраняется счёт каждой сыгранной игры. Для неявки используйте **Технический результат**. Снятый участник остаётся в истории, а технические результаты оставшихся матчей вводит организатор. Заявку можно заменить до старта, а игрока в справочном составе команды — через **Состав → Заменить**.
+For groups and playoffs, choose 2, 4, or 8 groups with at least two entries in each group. The top two in each group advance automatically. The draw order breaks any remaining ties. If a group result correction changes the playoff pairings, the organizer confirms the reset of affected results.
 
-Раздел **Статистика** показывает турниры, матчи, победы и места для записей из справочника. Для команд состав хранится отдельно от истории их матчей. Кнопки **Итоги CSV** и **Матчи CSV** скачивают таблицы с разделителем `;` в UTF-8.
+Elimination matches can use one game, best of three, or best of five. Each game score is saved separately. For a no-show, the organizer can award a technical result. Withdrawn entries remain in the tournament history, and the organizer handles any remaining matches. Entries can be replaced before the tournament starts. Individual players can also be replaced in a team's directory roster.
 
-Завершённый турнир можно отправить **В архив**, открыть из архива или восстановить. Команда **Скопировать** переносит регламент и заявки в новый черновик. **Журнал** показывает последние 200 изменений. Имя автора вводится в браузере и записывается вместе с операцией, как подпись организатора.
+Statistics show tournaments, matches, wins, and places for directory entries. Team rosters are stored separately from match history. The standings and fixtures exports use UTF-8 CSV with a semicolon delimiter.
 
-## Страница зрителя
+Completed tournaments can be archived, viewed, and restored. Copying a tournament carries its rules and entries into a new draft. The audit log shows the 200 most recent changes and records the organizer name entered in the browser alongside each change.
 
-Для просмотра на компьютере организатора используйте [Страницу зрителя](http://127.0.0.1:8080/spectator). Чтобы открыть её участникам в локальной сети, сначала запустите организаторский сервер для создания или обновления базы, затем во втором терминале запустите отдельный режим на другом порту:
+## Spectator view
+
+The organizer can preview the spectator view locally. To share it over the local network, start the organizer server first to create or upgrade the database. Then start a second server on a different port in a separate terminal. [Open the spectator preview](http://127.0.0.1:8080/spectator)
 
 ```powershell
 .\build\Release\tournament_server.exe 8081 tournaments.sqlite3 --spectators
 ```
 
-Участники открывают адрес IPv4 компьютера организатора с портом 8081. Этот режим открывает SQLite для чтения и отдаёт расписание, счёт и таблицы активных турниров. Интерфейс организатора остаётся доступен на его компьютере через порт 8080.
+Spectators open the organizer computer's IPv4 address on port 8081 to see active tournaments, schedules, scores, and standings. The spectator server opens SQLite in read-only mode. The organizer interface stays on the host computer on port 8080.
 
-## База данных
+## Database
 
-SQLite хранит игроков, команды, составы, турниры, заявки, счёт и расписание в файле `tournaments.sqlite3` в папке запуска. Сервер обновляет схему существующей базы автоматически. При создании базы сервер импортирует существующий `tournaments.txt`, если он есть. В старом формате участники хранились как имена, поэтому импортированные записи остаются в сетках своих турниров. При запуске без старого файла создаётся демонстрационный **Кубок выходного дня**.
+SQLite stores players, teams, rosters, tournaments, entries, scores, and schedules in `tournaments.sqlite3` in the launch directory. The server upgrades existing database schemas automatically. When creating a database, it imports `tournaments.txt` if that file exists. Imported entries keep their names and positions in their tournament brackets. A fresh database without a legacy file starts with a demonstration cup.
 
-Порт задаётся первым аргументом, путь к базе вторым. Например, `tournament_server 8090 season.sqlite3`. Для этого имени сервер ищет старые данные в соседнем `season.txt`. Если передать старый путь `season.txt` напрямую, база также будет создана рядом под именем `season.sqlite3`.
+The first optional argument is the port, and the second is the database path. For example, `tournament_server 8090 season.sqlite3` looks for legacy data in `season.txt` next to the database. Passing `season.txt` directly also selects `season.sqlite3` as the database.
 
-## Структура проекта
+## Project layout
 
-- `src/domain/` содержит модель и отдельные файлы для сетки, групп, результатов, серий, таблиц и расписания.
-- `src/storage/` содержит работу с SQLite, миграции и импорт прежнего формата.
-- `src/app/` связывает запросы и операции, проверяет конфликты расписания, формирует JSON.
-- `src/server/` содержит HTTP-сервер.
-- `web/js/tournament/`, `web/js/catalog/` и `web/js/shared/` содержат отдельные модули интерфейса. CMake копирует `web/` рядом с программой.
+- `src/domain/` contains the tournament model, brackets, groups, results, series, standings, and scheduling rules.
+- `src/storage/` handles SQLite, schema migrations, and legacy imports.
+- `src/app/` maps requests to operations, checks scheduling conflicts, and serializes JSON.
+- `src/server/` contains the HTTP server.
+- `web/js/tournament/`, `web/js/catalog/`, and `web/js/shared/` contain the interface modules. CMake copies `web/` next to the executable.
 
-## Тесты
+## Tests
 
-Запустите `python tests/run_tests.py` из папки проекта. Скрипт соберёт приложение и покажет результат и время каждой проверки GoogleTest. Для списка тестов используйте `--list`, для отдельного набора, например, `--suite domain`. Описание наборов и параметров есть в [документации тестов](tests/README.md).
+Run `python tests/run_tests.py` from the repository root to build the application and see the result and duration of each GoogleTest case. Use `--list` to list cases or `--suite domain` to run a single suite. [Test guide](docs/testing.md)

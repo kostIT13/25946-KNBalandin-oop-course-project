@@ -1,39 +1,70 @@
-add_executable(tournament_tests cpp/main.cpp cpp/domain_cases.cpp cpp/storage_cases.cpp)
-target_link_libraries(tournament_tests PRIVATE tournament_core)
-tournament_warnings(tournament_tests)
+include(FetchContent)
+if(POLICY CMP0135)
+    cmake_policy(SET CMP0135 NEW)
+endif()
 
-function(register_case suite name)
-    add_test(NAME "${suite}.${name}" COMMAND tournament_tests "${name}")
-    set_tests_properties("${suite}.${name}" PROPERTIES LABELS "${suite}" TIMEOUT 20)
-endfunction()
+find_package(GTest 1.17 QUIET CONFIG)
+if(NOT TARGET GTest::gtest_main)
+    set(gtest_force_shared_crt ON CACHE BOOL "Use the same MSVC runtime as Tournament Board" FORCE)
+    set(BUILD_GMOCK OFF CACHE BOOL "Build GoogleTest without GoogleMock" FORCE)
+    set(INSTALL_GTEST OFF CACHE BOOL "Do not install test dependencies" FORCE)
+    FetchContent_Declare(googletest
+        URL https://codeload.github.com/google/googletest/tar.gz/refs/tags/v1.17.0
+        DOWNLOAD_NAME googletest-1.17.0.tar.gz
+        URL_HASH SHA256=65fab701d9829d38cb77c14acdc431d2108bfdbf8979e40eb8ae567edf10b27c)
+    FetchContent_MakeAvailable(googletest)
+endif()
 
-register_case(domain admission_and_replacement)
-register_case(domain knockout_brackets_and_byes)
-register_case(domain correction_requires_current_confirmation)
-register_case(domain league_pairs_and_standings)
-register_case(domain groups_reseed_playoffs)
-register_case(domain series_and_forfeits)
-register_case(domain schedule_validation)
-register_case(storage rollback)
-register_case(storage restart_and_read_only)
-register_case(storage import_text_once)
+find_package(nlohmann_json 3.12 QUIET CONFIG)
+if(NOT TARGET nlohmann_json::nlohmann_json)
+    set(JSON_BuildTests OFF CACHE BOOL "Do not register dependency tests" FORCE)
+    FetchContent_Declare(nlohmann_json
+        URL https://codeload.github.com/nlohmann/json/tar.gz/refs/tags/v3.12.0
+        DOWNLOAD_NAME nlohmann-json-3.12.0.tar.gz
+        URL_HASH SHA256=4b92eb0c06d10683f7447ce9406cb97cd4b453be18d7279320f7b2f025c10187)
+    FetchContent_MakeAvailable(nlohmann_json)
+endif()
 
 find_package(Python3 3.8 REQUIRED COMPONENTS Interpreter)
-foreach(scenario IN ITEMS test_organizer_workflow test_conflicting_schedule test_spectator_routes test_migration_from_v2)
-    add_test(NAME "http.${scenario}"
-        COMMAND ${CMAKE_COMMAND} -E env "TOURNAMENT_SERVER=$<TARGET_FILE:tournament_server>"
-            ${Python3_EXECUTABLE} -B -m unittest -v "test_http.HttpCases.${scenario}")
-    set_tests_properties("http.${scenario}" PROPERTIES
-        LABELS http TIMEOUT 30 WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}/http")
-endforeach()
-
 find_program(TOURNAMENT_NODE node)
+set(frontend_source "")
 if(TOURNAMENT_NODE)
     execute_process(COMMAND "${TOURNAMENT_NODE}" --version
         OUTPUT_VARIABLE node_version OUTPUT_STRIP_TRAILING_WHITESPACE)
     if(node_version MATCHES "^v([0-9]+)" AND CMAKE_MATCH_1 GREATER_EQUAL 18)
-        add_test(NAME frontend.csv_export COMMAND "${TOURNAMENT_NODE}" --test
-            "${CMAKE_CURRENT_SOURCE_DIR}/frontend/export.test.cjs")
-        set_tests_properties(frontend.csv_export PROPERTIES LABELS frontend TIMEOUT 20)
+        set(frontend_source cpp/frontend_cases.cpp)
     endif()
+endif()
+
+add_executable(tournament_tests
+    cpp/domain_cases.cpp cpp/storage_cases.cpp cpp/http_cases.cpp cpp/test_support.cpp
+    ${frontend_source})
+target_include_directories(tournament_tests PRIVATE "${CMAKE_CURRENT_BINARY_DIR}/$<CONFIG>")
+target_link_libraries(tournament_tests PRIVATE tournament_core GTest::gtest_main nlohmann_json::nlohmann_json)
+tournament_warnings(tournament_tests)
+add_dependencies(tournament_tests tournament_server)
+
+file(GENERATE OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/$<CONFIG>/test_paths.hpp" CONTENT
+"#pragma once
+namespace tests::paths {
+inline constexpr auto server = R\"paths($<TARGET_FILE:tournament_server>)paths\";
+inline constexpr auto python = R\"paths(${Python3_EXECUTABLE})paths\";
+inline constexpr auto node = R\"paths(${TOURNAMENT_NODE})paths\";
+inline constexpr auto httpDriver = R\"paths(${CMAKE_CURRENT_SOURCE_DIR}/http/driver.py)paths\";
+inline constexpr auto csvDriver = R\"paths(${CMAKE_CURRENT_SOURCE_DIR}/frontend/driver.cjs)paths\";
+}
+")
+
+include(GoogleTest)
+function(register_google_suite suite source)
+    gtest_add_tests(TARGET tournament_tests SOURCES "${CMAKE_CURRENT_SOURCE_DIR}/${source}"
+        TEST_LIST cases)
+    set_tests_properties(${cases} PROPERTIES LABELS "${suite}" TIMEOUT 40)
+endfunction()
+
+register_google_suite(domain cpp/domain_cases.cpp)
+register_google_suite(storage cpp/storage_cases.cpp)
+register_google_suite(http cpp/http_cases.cpp)
+if(frontend_source)
+    register_google_suite(frontend "${frontend_source}")
 endif()

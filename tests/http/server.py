@@ -1,6 +1,5 @@
 import http.client
 import json
-import os
 from pathlib import Path
 import socket
 import subprocess
@@ -12,16 +11,16 @@ from urllib.parse import urlencode
 class Server:
     """Run the real server against a fixture database on a temporary port."""
 
-    def __init__(self, database, spectators=False):
+    def __init__(self, executable, database, spectators=False):
+        self.executable = Path(executable).resolve(strict=True)
         self.database = database
         self.spectators = spectators
 
     def __enter__(self):
-        executable = Path(os.environ["TOURNAMENT_SERVER"]).resolve(strict=True)
         with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as probe:
             probe.bind(("127.0.0.1", 0))
             self.port = probe.getsockname()[1]
-        command = [str(executable), str(self.port), str(self.database)]
+        command = [str(self.executable), str(self.port), str(self.database)]
         if self.spectators:
             command.append("--spectators")
         self.log = tempfile.TemporaryFile()

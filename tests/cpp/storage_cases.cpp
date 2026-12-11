@@ -1,9 +1,10 @@
-#include "cases.hpp"
 #include "store.hpp"
+#include "test_support.hpp"
+
+#include <gtest/gtest.h>
 
 #include <filesystem>
 #include <fstream>
-#include <random>
 
 namespace tests {
 namespace {
@@ -11,50 +12,25 @@ namespace {
 namespace fs = std::filesystem;
 using namespace brackets;
 
-class TestDirectory {
-public:
-    TestDirectory() {
-        std::random_device random;
-        const auto root = fs::temp_directory_path();
-        for (int attempt = 0; attempt < 8; ++attempt) {
-            path = root / ("tournament-test-" + std::to_string(random()) + "-" + std::to_string(random()));
-            if (fs::create_directory(path)) return;
-        }
-        throw std::runtime_error("Could not create an isolated SQLite test directory");
-    }
-
-    ~TestDirectory() {
-        std::error_code ignored;
-        fs::remove_all(path, ignored);
-    }
-
-    TestDirectory(const TestDirectory&) = delete;
-    TestDirectory& operator=(const TestDirectory&) = delete;
-
-    fs::path path;
-};
-
 } // namespace
 
-void rollback() {
+TEST(storage, Rollback) {
     TestDirectory directory;
     TournamentStore store(directory.path / "rollback.sqlite3", directory.path / "missing.txt");
-    rejects([&] {
-        store.transact(true, [&] {
-            store.createEntry(EntryKind::player, "Player");
-            store.log(0, "Tester", "This change must be rolled back");
-            store.createEntry(EntryKind::player, "Player");
-        });
-    });
+    EXPECT_THROW(store.transact(true, [&] {
+        store.createEntry(EntryKind::player, "Player");
+        store.log(0, "Tester", "This change must be rolled back");
+        store.createEntry(EntryKind::player, "Player");
+    }), std::invalid_argument);
     store.transact(false, [&] {
         const auto state = store.load();
-        CHECK(state.players.empty() && state.events.empty());
+        ASSERT_TRUE(state.players.empty() && state.events.empty());
     });
     store.transact(true, [&] { store.createEntry(EntryKind::player, "Player"); });
-    store.transact(false, [&] { CHECK(store.load().players.size() == 1); });
+    store.transact(false, [&] { ASSERT_TRUE(store.load().players.size() == 1); });
 }
 
-void restartAndReadOnly() {
+TEST(storage, RestartAndReadOnly) {
     TestDirectory directory;
     const auto database = directory.path / "restart.sqlite3";
     const auto legacy = directory.path / "missing.txt";
@@ -84,46 +60,40 @@ void restartAndReadOnly() {
     TournamentStore store(database, legacy);
     store.transact(false, [&] {
         const auto state = store.load();
-        CHECK(state.tournaments.size() == 2 && state.tournaments.back().id == id);
+        ASSERT_TRUE(state.tournaments.size() == 2 && state.tournaments.back().id == id);
         const auto& record = state.tournaments.back();
-        CHECK(record.archived && record.tournament.champion() == 0);
-        CHECK(record.tournament.match(0).games.size() == 2);
-        CHECK(record.tournament.match(0).schedule.minutes == 75);
-        CHECK(state.teams.back().id != teamId);
-        CHECK(state.teams[state.teams.size() - 2].members == std::vector<int>{playerId});
-        CHECK(state.events.size() == 1 && state.events.front().actor == "Tester");
+        ASSERT_TRUE(record.archived && record.tournament.champion() == 0);
+        ASSERT_TRUE(record.tournament.match(0).games.size() == 2);
+        ASSERT_TRUE(record.tournament.match(0).schedule.minutes == 75);
+        ASSERT_TRUE(state.teams.back().id != teamId);
+        ASSERT_TRUE(state.teams[state.teams.size() - 2].members == std::vector<int>{playerId});
+        ASSERT_TRUE(state.events.size() == 1 && state.events.front().actor == "Tester");
     });
     TournamentStore viewer(database, legacy, true);
     viewer.transact(false, [&] {
         const auto state = viewer.load(false);
-        CHECK(state.tournaments.size() == 1);
-        CHECK(state.players.empty() && state.teams.empty() && state.events.empty());
+        ASSERT_TRUE(state.tournaments.size() == 1);
+        ASSERT_TRUE(state.players.empty() && state.teams.empty() && state.events.empty());
     });
-    bool denied = false;
-    try {
-        viewer.transact(true, [&] { viewer.archive(id, false); });
-    } catch (const std::runtime_error&) {
-        denied = true;
-    }
-    CHECK(denied);
+    EXPECT_THROW(viewer.transact(true, [&] { viewer.archive(id, false); }), std::runtime_error);
 }
 
-void importTextOnce() {
+TEST(storage, ImportTextOnce) {
     TestDirectory directory;
     const auto legacy = directory.path / "legacy.txt";
     const auto database = directory.path / "legacy.sqlite3";
     {
         std::ofstream file(legacy, std::ios::binary);
         file << "BRACKETS1 1\n\"Старый кубок\" 2 1 1\n\"Север\"\n\"Юг\"\n0 0 2\n";
-        CHECK(file);
+        ASSERT_TRUE(file);
     }
     {
         TournamentStore store(database, legacy);
         store.transact(false, [&] {
             const auto state = store.load();
-            CHECK(state.tournaments.size() == 1);
+            ASSERT_TRUE(state.tournaments.size() == 1);
             const auto& tournament = state.tournaments.front().tournament;
-            CHECK(tournament.name() == "Старый кубок" && tournament.champion() == 1);
+            ASSERT_TRUE(tournament.name() == "Старый кубок" && tournament.champion() == 1);
         });
     }
     {
@@ -133,8 +103,8 @@ void importTextOnce() {
     TournamentStore store(database, legacy);
     store.transact(false, [&] {
         const auto state = store.load();
-        CHECK(state.tournaments.size() == 1);
-        CHECK(state.tournaments.front().tournament.champion() == 1);
+        ASSERT_TRUE(state.tournaments.size() == 1);
+        ASSERT_TRUE(state.tournaments.front().tournament.champion() == 1);
     });
 }
 

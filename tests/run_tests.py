@@ -20,7 +20,7 @@ def run(command, **options):
 
 
 def main():
-    parser = argparse.ArgumentParser(description="Сборка, список и запуск тестов Турнирной.")
+    parser = argparse.ArgumentParser(description="Сборка и запуск GoogleTest для Турнирной.")
     parser.add_argument("--list", action="store_true", help="показать тесты без сборки и запуска")
     parser.add_argument("--suite", choices=SUITES, help="запустить один набор")
     parser.add_argument("--filter", metavar="REGEX", help="выбрать тесты по имени")

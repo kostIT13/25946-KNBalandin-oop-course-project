@@ -4,3 +4,4 @@
 /tournaments.txt.tmp
 /tournaments.sqlite3
 /tournaments.sqlite3-*
+__pycache__/

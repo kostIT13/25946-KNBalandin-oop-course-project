@@ -4,6 +4,14 @@
 
 Tournament Board is a C++17 application for running tournaments through a local web interface. It supports round robin, single elimination, and group stages followed by playoffs for 2–32 players or teams.
 
+## Architecture
+
+The organizer's browser sends requests to a local C++ server. The application applies tournament rules through the domain model and saves changes in SQLite. An optional spectator process runs the same executable in read-only mode and serves schedules, scores, and standings from the same database.
+
+![Runtime architecture showing the organizer and spectator browsers, their C++ server processes, the tournament model, and the shared SQLite database](docs/figures/architecture.svg)
+
+[Architecture guide](docs/architecture.md)
+
 ## Build and run
 
 Use CMake 3.20 or newer and a compiler with C++17 support. Visual Studio builds use SQLite from the Windows SDK (`winsqlite3`). For other compilers, install the SQLite development library and headers, such as `libsqlite3-dev` on Debian or Ubuntu.

@@ -23,7 +23,7 @@ TEST(storage, Rollback) {
         store.createEntry(EntryKind::player, "Player");
     }), std::invalid_argument);
     store.transact(false, [&] {
-        const auto state = store.load();
+        const State state = store.load();
         ASSERT_TRUE(state.players.empty() && state.events.empty());
     });
     store.transact(true, [&] { store.createEntry(EntryKind::player, "Player"); });
@@ -32,17 +32,17 @@ TEST(storage, Rollback) {
 
 TEST(storage, RestartAndReadOnly) {
     TestDirectory directory;
-    const auto database = directory.path / "restart.sqlite3";
-    const auto legacy = directory.path / "missing.txt";
+    const std::filesystem::path database = directory.path / "restart.sqlite3";
+    const std::filesystem::path legacy = directory.path / "missing.txt";
     int id = 0;
     int teamId = 0;
     int playerId = 0;
     {
         TournamentStore store(database, legacy);
         store.transact(true, [&] {
-            const auto captain = store.createEntry(EntryKind::player, "Captain");
-            const auto first = store.createEntry(EntryKind::team, "Alpha");
-            const auto second = store.createEntry(EntryKind::team, "Beta");
+            const Participant captain = store.createEntry(EntryKind::player, "Captain");
+            const Participant first = store.createEntry(EntryKind::team, "Alpha");
+            const Participant second = store.createEntry(EntryKind::team, "Beta");
             playerId = captain.catalogId;
             teamId = first.catalogId;
             store.changeRoster(teamId, playerId, true);
@@ -59,9 +59,9 @@ TEST(storage, RestartAndReadOnly) {
     }
     TournamentStore store(database, legacy);
     store.transact(false, [&] {
-        const auto state = store.load();
+        const State state = store.load();
         ASSERT_TRUE(state.tournaments.size() == 2 && state.tournaments.back().id == id);
-        const auto& record = state.tournaments.back();
+        const TournamentRecord& record = state.tournaments.back();
         ASSERT_TRUE(record.archived && record.tournament.champion() == 0);
         ASSERT_TRUE(record.tournament.match(0).games.size() == 2);
         ASSERT_TRUE(record.tournament.match(0).schedule.minutes == 75);
@@ -71,7 +71,7 @@ TEST(storage, RestartAndReadOnly) {
     });
     TournamentStore viewer(database, legacy, true);
     viewer.transact(false, [&] {
-        const auto state = viewer.load(false);
+        const State state = viewer.load(false);
         ASSERT_TRUE(state.tournaments.size() == 1);
         ASSERT_TRUE(state.players.empty() && state.teams.empty() && state.events.empty());
     });
@@ -80,8 +80,8 @@ TEST(storage, RestartAndReadOnly) {
 
 TEST(storage, ImportTextOnce) {
     TestDirectory directory;
-    const auto legacy = directory.path / "legacy.txt";
-    const auto database = directory.path / "legacy.sqlite3";
+    const std::filesystem::path legacy = directory.path / "legacy.txt";
+    const std::filesystem::path database = directory.path / "legacy.sqlite3";
     {
         std::ofstream file(legacy, std::ios::binary);
         file << "BRACKETS1 1\n\"Старый кубок\" 2 1 1\n\"Север\"\n\"Юг\"\n0 0 2\n";
@@ -90,9 +90,9 @@ TEST(storage, ImportTextOnce) {
     {
         TournamentStore store(database, legacy);
         store.transact(false, [&] {
-            const auto state = store.load();
+            const State state = store.load();
             ASSERT_TRUE(state.tournaments.size() == 1);
-            const auto& tournament = state.tournaments.front().tournament;
+            const Tournament& tournament = state.tournaments.front().tournament;
             ASSERT_TRUE(tournament.name() == "Старый кубок" && tournament.champion() == 1);
         });
     }
@@ -102,7 +102,7 @@ TEST(storage, ImportTextOnce) {
     }
     TournamentStore store(database, legacy);
     store.transact(false, [&] {
-        const auto state = store.load();
+        const State state = store.load();
         ASSERT_TRUE(state.tournaments.size() == 1);
         ASSERT_TRUE(state.tournaments.front().tournament.champion() == 1);
     });

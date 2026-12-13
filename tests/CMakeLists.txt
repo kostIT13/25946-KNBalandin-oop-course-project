@@ -47,11 +47,11 @@ add_dependencies(tournament_tests tournament_server)
 file(GENERATE OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/$<CONFIG>/test_paths.hpp" CONTENT
 "#pragma once
 namespace tests::paths {
-inline constexpr auto server = R\"paths($<TARGET_FILE:tournament_server>)paths\";
-inline constexpr auto python = R\"paths(${Python3_EXECUTABLE})paths\";
-inline constexpr auto node = R\"paths(${TOURNAMENT_NODE})paths\";
-inline constexpr auto httpDriver = R\"paths(${CMAKE_CURRENT_SOURCE_DIR}/http/driver.py)paths\";
-inline constexpr auto csvDriver = R\"paths(${CMAKE_CURRENT_SOURCE_DIR}/frontend/driver.cjs)paths\";
+inline constexpr const char* server = R\"paths($<TARGET_FILE:tournament_server>)paths\";
+inline constexpr const char* python = R\"paths(${Python3_EXECUTABLE})paths\";
+inline constexpr const char* node = R\"paths(${TOURNAMENT_NODE})paths\";
+inline constexpr const char* httpDriver = R\"paths(${CMAKE_CURRENT_SOURCE_DIR}/http/driver.py)paths\";
+inline constexpr const char* csvDriver = R\"paths(${CMAKE_CURRENT_SOURCE_DIR}/frontend/driver.cjs)paths\";
 }
 ")
 

@@ -29,8 +29,8 @@ Json session(std::vector<Json> requests, bool spectators = false) {
 Json capture(std::vector<Json> sessions, const char* initial = "empty",
              bool inspectDatabase = false) {
     TestDirectory directory;
-    const auto input = directory.path / "scenario.json";
-    const auto output = directory.path / "responses.json";
+    const std::filesystem::path input = directory.path / "scenario.json";
+    const std::filesystem::path output = directory.path / "responses.json";
     writeJson(input, {{"sessions", std::move(sessions)}, {"initial", initial},
                       {"inspect_database", inspectDatabase}});
     runProcess(fs::u8path(paths::python),
@@ -39,7 +39,7 @@ Json capture(std::vector<Json> sessions, const char* initial = "empty",
 }
 
 const Json& response(const Json& capture, const char* name, int expectedStatus = 200) {
-    const auto& result = capture.at(name);
+    const Json& result = capture.at(name);
     EXPECT_EQ(result.at("status"), expectedStatus) << name << ": " << result.at("body");
     return result.at("body");
 }
@@ -47,7 +47,7 @@ const Json& response(const Json& capture, const char* name, int expectedStatus =
 } // namespace
 
 TEST(http, OrganizerWorkflow) {
-    const auto records = capture({
+    const Json records = capture({
         session({
             get("index", "/"), get("script", "/js/app.js"), get("css", "/css/base.css"),
             post("playerA", {{"action", "create_player"}, {"name", "Альфа"}}),
@@ -74,26 +74,26 @@ TEST(http, OrganizerWorkflow) {
     for (const char* name : {"script", "css", "playerA", "playerB", "team", "roster", "draft", "entryA",
                              "entryB", "start", "firstGame", "preview", "archive"}) response(records, name);
     response(records, "plainScore", 400);
-    const auto& team = response(records, "replaced").at("teams").at(0);
+    const Json& team = response(records, "replaced").at("teams").at(0);
     EXPECT_EQ(team.at("members"), Json::array({2}));
-    const auto& completed = response(records, "completed");
-    const auto& tournament = completed.at("tournaments").at(0);
+    const Json& completed = response(records, "completed");
+    const Json& tournament = completed.at("tournaments").at(0);
     EXPECT_EQ(tournament.at("finished"), true);
     EXPECT_EQ(tournament.at("rounds").at(0).at(0).at("games"), Json({{4, 1}, {2, 0}}));
     EXPECT_EQ(completed.at("events").at(0).at("actor"), "Анна");
-    const auto& copyResult = response(records, "copy");
-    const auto& copy = copyResult.at("tournaments").at(1);
+    const Json& copyResult = response(records, "copy");
+    const Json& copy = copyResult.at("tournaments").at(1);
     EXPECT_EQ(copy.at("id"), copyResult.at("selected"));
     EXPECT_EQ(copy.at("participants"), Json::array({"Альфа", "Бета"}));
     EXPECT_EQ(copy.at("bestOf"), 3);
     EXPECT_TRUE(copy.at("rounds").empty());
-    const auto& original = response(records, "restart").at("tournaments").at(0);
+    const Json& original = response(records, "restart").at("tournaments").at(0);
     EXPECT_EQ(original.at("archived"), true);
     EXPECT_EQ(original.at("finished"), true);
 }
 
 TEST(http, ConflictingSchedule) {
-    const auto records = capture({
+    const Json records = capture({
         session({
             post("create", {{"action", "create"}, {"name", "League"}, {"format", "round_robin"}}),
             post("addA", {{"action", "add"}, {"id", 1}, {"name", "Первый"}}),
@@ -118,7 +118,7 @@ TEST(http, ConflictingSchedule) {
 }
 
 TEST(http, SpectatorRoutes) {
-    const auto records = capture({
+    const Json records = capture({
         session({get("organizer", "/"), post("player", {{"action", "create_player"}, {"name", "Справочная запись"}})}),
         session({get("viewer", "/"), get("script", "/js/viewer.js"), get("deniedRead", "/api/tournaments"),
                  post("deniedWrite", {{"action", "create"}}), get("public", "/api/spectator")}, true)
@@ -129,23 +129,23 @@ TEST(http, SpectatorRoutes) {
     response(records, "script");
     response(records, "deniedRead", 404);
     response(records, "deniedWrite", 405);
-    const auto& state = response(records, "public");
+    const Json& state = response(records, "public");
     EXPECT_FALSE(state.at("tournaments").empty());
     EXPECT_TRUE(state.at("players").empty());
     EXPECT_TRUE(state.at("events").empty());
 }
 
 TEST(http, MigrationFromV2) {
-    const auto records = capture({session({get("snapshot", "/api/tournaments")})}, "v2", true);
-    const auto& tournaments = response(records, "snapshot").at("tournaments");
+    const Json records = capture({session({get("snapshot", "/api/tournaments")})}, "v2", true);
+    const Json& tournaments = response(records, "snapshot").at("tournaments");
     ASSERT_EQ(tournaments.size(), 1);
-    const auto& tournament = tournaments.at(0);
+    const Json& tournament = tournaments.at(0);
     EXPECT_EQ(tournament.at("name"), "Старый финал");
     EXPECT_EQ(tournament.at("champion"), 1);
-    const auto& match = tournament.at("rounds").at(0).at(0);
+    const Json& match = tournament.at("rounds").at(0).at(0);
     EXPECT_EQ(match.at("minutes"), 60);
     EXPECT_EQ(match.at("venue"), "Старый зал");
-    const auto& database = records.at("database");
+    const Json& database = records.at("database");
     EXPECT_EQ(database.at("version"), 3);
     EXPECT_EQ(database.at("integrity"), "ok");
     EXPECT_TRUE(database.at("foreign_keys").empty());

@@ -22,7 +22,7 @@ namespace fs = std::filesystem;
 
 TestDirectory::TestDirectory() {
     std::random_device random;
-    const auto root = fs::temp_directory_path();
+    const fs::path root = fs::temp_directory_path();
     for (int attempt = 0; attempt < 8; ++attempt) {
         path = root / ("tournament-test-" + std::to_string(random()) + "-" + std::to_string(random()));
         if (fs::create_directory(path)) return;
@@ -60,7 +60,7 @@ std::wstring quoteArgument(const std::wstring& argument) {
 void runProcess(const fs::path& executable, const std::vector<fs::path>& arguments) {
 #ifdef _WIN32
     std::wstring command = quoteArgument(executable.native());
-    for (const auto& argument : arguments) command += L" " + quoteArgument(argument.native());
+    for (const fs::path& argument : arguments) command += L" " + quoteArgument(argument.native());
     STARTUPINFOW startup{};
     startup.cb = sizeof(startup);
     PROCESS_INFORMATION process{};
@@ -68,18 +68,18 @@ void runProcess(const fs::path& executable, const std::vector<fs::path>& argumen
                         nullptr, nullptr, &startup, &process))
         throw std::system_error(GetLastError(), std::system_category(), "CreateProcessW");
     CloseHandle(process.hThread);
-    const auto state = WaitForSingleObject(process.hProcess, INFINITE);
+    const DWORD state = WaitForSingleObject(process.hProcess, INFINITE);
     DWORD status = 0;
     const bool finished = state == WAIT_OBJECT_0 && GetExitCodeProcess(process.hProcess, &status);
-    const auto error = GetLastError();
+    const DWORD error = GetLastError();
     CloseHandle(process.hProcess);
     if (!finished) throw std::system_error(error, std::system_category(), "Waiting for test helper");
     const bool success = status == 0;
 #else
     std::vector<std::string> strings{executable.native()};
-    for (const auto& argument : arguments) strings.push_back(argument.native());
+    for (const fs::path& argument : arguments) strings.push_back(argument.native());
     std::vector<char*> argv;
-    for (auto& argument : strings) argv.push_back(argument.data());
+    for (std::string& argument : strings) argv.push_back(argument.data());
     argv.push_back(nullptr);
     pid_t pid;
     const int launch = posix_spawn(&pid, executable.c_str(), nullptr, nullptr, argv.data(), environ);

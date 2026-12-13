@@ -8,11 +8,9 @@ namespace brackets {
 
 void TournamentStore::CloseDatabase::operator()(sqlite3* db) const { sqlite3_close(db); }
 
-TournamentStore::TournamentStore(const std::filesystem::path& database,
-                                 const std::filesystem::path& legacy, bool readOnly) {
+TournamentStore::TournamentStore(const std::filesystem::path& database, const std::filesystem::path& legacy, bool readOnly) {
     sqlite3* connection = nullptr;
-    const int result = sqlite3_open_v2(database.u8string().c_str(), &connection,
-                                      readOnly ? SQLITE_OPEN_READONLY : SQLITE_OPEN_READWRITE | SQLITE_OPEN_CREATE, nullptr);
+    const int result = sqlite3_open_v2(database.u8string().c_str(), &connection, readOnly ? SQLITE_OPEN_READONLY : SQLITE_OPEN_READWRITE | SQLITE_OPEN_CREATE, nullptr);
     db_.reset(connection);
     if (!connection) throw std::runtime_error("Cannot allocate SQLite connection");
     check(connection, result);
@@ -32,7 +30,7 @@ TournamentStore::TournamentStore(const std::filesystem::path& database,
         upgradeSchema(connection, version);
         if (version > 0) return;
         if (std::filesystem::exists(legacy)) {
-            for (const auto& tournament : loadLegacy(legacy)) saveTournament(0, tournament);
+            for (const Tournament& tournament : loadLegacy(legacy)) saveTournament(0, tournament);
             return;
         }
         Tournament cup("Кубок выходного дня", EntryKind::team);
@@ -47,7 +45,7 @@ TournamentStore::TournamentStore(const std::filesystem::path& database,
 }
 
 void TournamentStore::transact(bool write, const std::function<void()>& operation) {
-    auto* db = db_.get();
+    sqlite3* db = db_.get();
     execute(db, write ? "BEGIN IMMEDIATE" : "BEGIN");
     try {
         operation();
@@ -59,7 +57,7 @@ void TournamentStore::transact(bool write, const std::function<void()>& operatio
 }
 
 State TournamentStore::load(bool admin) const {
-    auto* db = db_.get();
+    sqlite3* db = db_.get();
     State state;
     if (admin) {
         Statement players(db, "SELECT id, name FROM players ORDER BY id");
@@ -67,7 +65,7 @@ State TournamentStore::load(bool admin) const {
 
         Statement teams(db, "SELECT id, name FROM teams ORDER BY id");
         while (teams.next()) {
-            auto& team = state.teams.emplace_back(Team{teams.integer(0), teams.text(1), {}});
+            Team& team = state.teams.emplace_back(Team{teams.integer(0), teams.text(1), {}});
             Statement members(db, "SELECT player_id FROM team_members WHERE team_id=? ORDER BY player_id");
             members.bind(1, team.id);
             while (members.next()) team.members.push_back(members.integer(0));
@@ -91,7 +89,7 @@ State TournamentStore::load(bool admin) const {
         entries.bind(1, id);
         while (entries.next()) {
             const int player = entries.integer(1), team = entries.integer(2);
-            const auto kind = player ? EntryKind::player : team ? EntryKind::team : EntryKind::legacy;
+            const EntryKind kind = player ? EntryKind::player : team ? EntryKind::team : EntryKind::legacy;
             tournament.addParticipant({entries.text(0), kind, player ? player : team, entries.integer(3) != 0});
         }
         if (tournaments.integer(3)) tournament.restoreBracket(static_cast<Draw>(tournaments.integer(5)));
@@ -124,7 +122,7 @@ State TournamentStore::load(bool admin) const {
 }
 
 Participant TournamentStore::createEntry(EntryKind kind, std::string name) {
-    auto* db = db_.get();
+    sqlite3* db = db_.get();
     name = checkedName(std::move(name), 40);
     if (kind == EntryKind::legacy) return {std::move(name)};
     const bool player = kind == EntryKind::player;
@@ -142,7 +140,7 @@ Participant TournamentStore::createEntry(EntryKind kind, std::string name) {
 }
 
 void TournamentStore::changeRoster(int team, int player, bool add) {
-    auto* db = db_.get();
+    sqlite3* db = db_.get();
     Statement statement(db, add ? "INSERT OR IGNORE INTO team_members(team_id, player_id) VALUES (?, ?)" :
                                   "DELETE FROM team_members WHERE team_id=? AND player_id=?");
     statement.bind(1, team);
@@ -167,7 +165,7 @@ void TournamentStore::log(int tournament, const std::string& actor, const std::s
 }
 
 int TournamentStore::saveTournament(int id, const Tournament& tournament) {
-    auto* db = db_.get();
+    sqlite3* db = db_.get();
     if (id == 0) {
         Statement insert(db, "INSERT INTO tournaments(name,kind,started,format,draw,group_count,best_of) "
                              "VALUES (?,?,?,?,?,?,?)");
@@ -200,7 +198,7 @@ int TournamentStore::saveTournament(int id, const Tournament& tournament) {
         games.run();
     }
     int position = 0;
-    for (const auto& entry : tournament.participants()) {
+    for (const Participant& entry : tournament.participants()) {
         Statement insert(db, "INSERT INTO tournament_entries "
                              "(tournament_id,position,name,player_id,team_id,withdrawn) VALUES (?,?,?,?,?,?)");
         insert.bind(1, id);
@@ -213,8 +211,8 @@ int TournamentStore::saveTournament(int id, const Tournament& tournament) {
         insert.bind(6, entry.withdrawn);
         insert.run();
     }
-    for (const auto& round : tournament.rounds()) {
-        for (const auto& match : round) {
+    for (const std::vector<Match>& round : tournament.rounds()) {
+        for (const Match& match : round) {
             if (match.score) {
                 Statement insert(db, "INSERT INTO match_scores VALUES (?,?,?,?,?)");
                 insert.bind(1, id);
@@ -225,7 +223,7 @@ int TournamentStore::saveTournament(int id, const Tournament& tournament) {
                 insert.run();
             }
             int gameNumber = 0;
-            for (const auto& game : match.games) {
+            for (const Score& game : match.games) {
                 Statement insert(db, "INSERT INTO match_games VALUES (?,?,?,?,?)");
                 insert.bind(1, id);
                 insert.bind(2, match.id);
@@ -248,4 +246,4 @@ int TournamentStore::saveTournament(int id, const Tournament& tournament) {
     return id;
 }
 
-} // namespace brackets
+} 

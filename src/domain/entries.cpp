@@ -7,12 +7,12 @@
 namespace brackets {
 
 std::string checkedName(std::string name, std::size_t limit) {
-    const auto first = name.find_first_not_of(" \t");
+    const std::size_t first = name.find_first_not_of(" \t");
     if (first == std::string::npos) throw std::invalid_argument("Введите название или имя.");
     name = name.substr(first, name.find_last_not_of(" \t") - first + 1);
     std::size_t length = 0;
     for (std::size_t i = 0; i < name.size();) {
-        const auto lead = static_cast<unsigned char>(name[i++]);
+        const unsigned char lead = static_cast<unsigned char>(name[i++]);
         unsigned value = lead;
         int extra = 0;
         if (lead >= 0xC2 && lead <= 0xDF) { value &= 0x1F; extra = 1; }
@@ -62,7 +62,7 @@ void Tournament::addParticipant(Participant participant) {
 
 void Tournament::removeParticipant(const std::string& name) {
     if (started()) throw std::invalid_argument("Турнир уже начался.");
-    const auto player = std::find_if(participants_.begin(), participants_.end(),
+    const std::vector<Participant>::iterator player = std::find_if(participants_.begin(), participants_.end(),
         [&](const Participant& participant) { return participant.name == name; });
     if (player == participants_.end()) throw std::invalid_argument("Участник не найден.");
     participants_.erase(player);
@@ -71,18 +71,18 @@ void Tournament::removeParticipant(const std::string& name) {
 void Tournament::moveParticipant(const std::string& name, int direction) {
     if (started()) throw std::invalid_argument("Турнир уже начался.");
     if (direction != -1 && direction != 1) throw std::invalid_argument("Неверное направление перемещения.");
-    const auto player = std::find_if(participants_.begin(), participants_.end(),
+    const std::vector<Participant>::iterator player = std::find_if(participants_.begin(), participants_.end(),
         [&](const Participant& participant) { return participant.name == name; });
     if (player == participants_.end()) throw std::invalid_argument("Участник не найден.");
-    const auto index = player - participants_.begin();
-    const auto next = index + direction;
+    const std::ptrdiff_t index = player - participants_.begin();
+    const std::ptrdiff_t next = index + direction;
     if (next >= 0 && next < static_cast<std::ptrdiff_t>(participants_.size()))
         std::iter_swap(player, participants_.begin() + next);
 }
 
 void Tournament::withdrawParticipant(const std::string& name) {
     if (!started() || finished()) throw std::invalid_argument("Снятие доступно во время турнира.");
-    const auto player = std::find_if(participants_.begin(), participants_.end(),
+    const std::vector<Participant>::iterator player = std::find_if(participants_.begin(), participants_.end(),
         [&](const Participant& participant) { return participant.name == name; });
     if (player == participants_.end()) throw std::invalid_argument("Участник не найден.");
     player->withdrawn = true;
@@ -90,11 +90,11 @@ void Tournament::withdrawParticipant(const std::string& name) {
 
 void Tournament::replaceParticipant(const std::string& name, Participant replacement) {
     if (started()) throw std::invalid_argument("Замена заявки доступна до старта.");
-    const auto player = std::find_if(participants_.begin(), participants_.end(),
+    const std::vector<Participant>::iterator player = std::find_if(participants_.begin(), participants_.end(),
         [&](const Participant& participant) { return participant.name == name; });
     if (player == participants_.end()) throw std::invalid_argument("Участник не найден.");
     validateParticipant(replacement, &*player);
     *player = std::move(replacement);
 }
 
-} // namespace brackets
+} 

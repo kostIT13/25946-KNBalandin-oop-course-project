@@ -1,10 +1,16 @@
 #include "tournament.hpp"
 
 #include <algorithm>
-#include <stdexcept>
 #include <tuple>
 
 namespace brackets {
+namespace {
+
+std::tuple<int, int, int, int> groupRank(const Standing& item) {
+    return {item.points(), item.scored - item.conceded, item.scored, -item.participant};
+}
+
+} // namespace
 
 int Tournament::groupFor(int participant) const {
     const int group = participant % groupCount_;
@@ -12,8 +18,6 @@ int Tournament::groupFor(int participant) const {
 }
 
 void Tournament::buildGroups() {
-    if (participants_.size() < static_cast<std::size_t>(groupCount_ * 2))
-        throw std::invalid_argument("В каждой группе должно быть хотя бы два участника.");
     std::vector<std::vector<int>> groups(groupCount_);
     for (int i = 0; i < static_cast<int>(participants_.size()); ++i)
         groups[groupFor(i)].push_back(i);
@@ -24,13 +28,10 @@ void Tournament::buildGroups() {
 
 std::vector<Standing> Tournament::groupStandings(int group) const {
     if (group < 0 || group >= groupCount_ || !started()) return {};
-    auto table = matchTotals(true);
+    std::vector<Standing> table = matchTotals(true);
     table.erase(std::remove_if(table.begin(), table.end(),
         [&](const Standing& item) { return groupFor(item.participant) != group; }), table.end());
-    const auto key = [](const Standing& item) {
-        return std::make_tuple(item.points(), item.scored - item.conceded, item.scored, -item.participant);
-    };
-    std::sort(table.begin(), table.end(), [&](const Standing& a, const Standing& b) { return key(a) > key(b); });
+    std::sort(table.begin(), table.end(), [](const Standing& a, const Standing& b) { return groupRank(a) > groupRank(b); });
     for (std::size_t i = 0; i < table.size(); ++i) table[i].place = static_cast<int>(i + 1);
     return table;
 }
@@ -38,7 +39,7 @@ std::vector<Standing> Tournament::groupStandings(int group) const {
 std::vector<int> Tournament::qualifiers() const {
     std::vector<int> seeds;
     for (std::size_t round = 0; round < groupRounds_; ++round)
-        for (const auto& match : rounds_[round])
+        for (const Match& match : rounds_[round])
             if (!match.score) return seeds;
     std::vector<std::vector<Standing>> tables;
     for (int group = 0; group < groupCount_; ++group) tables.push_back(groupStandings(group));
@@ -53,11 +54,11 @@ std::vector<int> Tournament::qualifiers() const {
 
 void Tournament::buildPlayoff() {
     if (rounds_.size() != groupRounds_) return;
-    const auto seeds = qualifiers();
+    const std::vector<int> seeds = qualifiers();
     if (seeds.empty()) return;
     int id = rounds_.back().back().id + 1;
     for (std::size_t count = seeds.size() / 2; count > 0; count /= 2) {
-        auto& round = rounds_.emplace_back();
+        std::vector<Match>& round = rounds_.emplace_back();
         for (std::size_t i = 0; i < count; ++i) {
             if (rounds_.size() == groupRounds_ + 1) round.emplace_back(id++, seeds[i * 2], seeds[i * 2 + 1]);
             else round.emplace_back(id++);
@@ -65,4 +66,4 @@ void Tournament::buildPlayoff() {
     }
 }
 
-} // namespace brackets
+} 

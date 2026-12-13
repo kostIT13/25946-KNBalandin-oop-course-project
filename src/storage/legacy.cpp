@@ -20,7 +20,7 @@ std::vector<Tournament> loadLegacy(const std::filesystem::path& path) {
         if (!(input >> std::quoted(title) >> size >> started >> scores) ||
             size < 0 || size > 32 || started < 0 || started > 1 || scores < 0 || scores > 31)
             throw std::runtime_error("Invalid tournament data");
-        auto& tournament = tournaments.emplace_back(std::move(title));
+        Tournament& tournament = tournaments.emplace_back(std::move(title));
         for (int j = 0; j < size; ++j) {
             std::string name;
             if (!(input >> std::quoted(name))) throw std::runtime_error("Invalid participant data");
@@ -40,4 +40,4 @@ std::vector<Tournament> loadLegacy(const std::filesystem::path& path) {
     return tournaments;
 }
 
-} // namespace brackets
+} 

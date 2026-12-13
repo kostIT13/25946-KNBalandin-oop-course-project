@@ -38,9 +38,9 @@ public:
                 const bool admin = request.path == "/api/tournaments";
                 std::string body;
                 store_.transact(false, [&] {
-                    const auto state = store_.load(admin);
+                    const brackets::State state = store_.load(admin);
                     int selected = 0;
-                    for (const auto& tournament : state.tournaments)
+                    for (const brackets::TournamentRecord& tournament : state.tournaments)
                         if (!tournament.archived) { selected = tournament.id; break; }
                     body = serialize(state, selected, !admin);
                 });
@@ -49,17 +49,17 @@ public:
             if (request.path == "/spectator" || (spectators_ && request.path == "/"))
                 return asset("spectator.html", "text/html");
             if (request.path == "/") return asset("index.html", "text/html");
-            if (const auto* type = assetType(request.path, spectators_))
+            if (const char* type = assetType(request.path, spectators_))
                 return asset(request.path.substr(1), type);
         }
         if (!spectators_ && request.method == "POST" && request.path == "/api/tournaments") {
             try {
-                const auto form = http::readForm(request.body);
+                const http::Form form = http::readForm(request.body);
                 std::string body;
                 const bool preview = previewRequest(form);
                 std::lock_guard<std::mutex> lock(storeMutex_);
                 store_.transact(!preview, [&] {
-                    auto state = store_.load();
+                    brackets::State state = store_.load();
                     if (preview) body = previewResult(state, form);
                     else {
                         const int selected = applyChange(store_, state, form);

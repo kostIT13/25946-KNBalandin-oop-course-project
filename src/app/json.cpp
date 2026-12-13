@@ -44,7 +44,7 @@ void writeStandings(std::ostringstream& json, const std::vector<brackets::Standi
     json << '[';
     for (std::size_t i = 0; i < table.size(); ++i) {
         if (i > 0) json << ',';
-        const auto& row = table[i];
+        const brackets::Standing& row = table[i];
         json << "{\"participant\":" << row.participant << ",\"place\":" << row.place
              << ",\"played\":" << row.played << ",\"wins\":" << row.wins
              << ",\"draws\":" << row.draws << ",\"losses\":" << row.losses
@@ -54,20 +54,20 @@ void writeStandings(std::ostringstream& json, const std::vector<brackets::Standi
     json << ']';
 }
 
-} // namespace
+} 
 
 std::string serialize(const State& state, int selected, bool spectators) {
     std::ostringstream json;
     json << "{\"selected\":" << selected << ",\"players\":[";
     for (std::size_t i = 0; i < state.players.size(); ++i) {
         if (i > 0) json << ',';
-        const auto& player = state.players[i];
+        const brackets::Player& player = state.players[i];
         json << "{\"id\":" << player.id << ",\"name\":" << jsonString(player.name) << '}';
     }
     json << "],\"teams\":[";
     for (std::size_t i = 0; i < state.teams.size(); ++i) {
         if (i > 0) json << ',';
-        const auto& team = state.teams[i];
+        const brackets::Team& team = state.teams[i];
         json << "{\"id\":" << team.id << ",\"name\":" << jsonString(team.name) << ",\"members\":[";
         for (std::size_t j = 0; j < team.members.size(); ++j) {
             if (j > 0) json << ',';
@@ -78,15 +78,15 @@ std::string serialize(const State& state, int selected, bool spectators) {
     json << "],\"events\":[";
     for (std::size_t i = 0; i < state.events.size(); ++i) {
         if (i > 0) json << ',';
-        const auto& event = state.events[i];
+        const brackets::AuditEvent& event = state.events[i];
         json << "{\"id\":" << event.tournament << ",\"time\":" << jsonString(event.time)
              << ",\"actor\":" << jsonString(event.actor) << ",\"summary\":" << jsonString(event.summary) << '}';
     }
     json << "],\"tournaments\":[";
     for (std::size_t i = 0; i < state.tournaments.size(); ++i) {
         if (i > 0) json << ',';
-        const auto& record = state.tournaments[i];
-        const auto& tournament = record.tournament;
+        const brackets::TournamentRecord& record = state.tournaments[i];
+        const brackets::Tournament& tournament = record.tournament;
         json << "{\"id\":" << record.id << ",\"name\":" << jsonString(tournament.name())
              << ",\"kind\":" << jsonString(kindName(tournament.kind()))
              << ",\"format\":" << jsonString(formatName(tournament.format()))
@@ -96,7 +96,7 @@ std::string serialize(const State& state, int selected, bool spectators) {
              << ",\"groupRounds\":" << tournament.groupRounds()
              << ",\"finished\":" << (tournament.finished() ? "true" : "false")
              << ",\"champion\":" << tournament.champion() << ",\"participants\":[";
-        const auto& players = tournament.participants();
+        const std::vector<brackets::Participant>& players = tournament.participants();
         for (std::size_t j = 0; j < players.size(); ++j) {
             if (j > 0) json << ',';
             json << jsonString(players[j].name);
@@ -116,13 +116,13 @@ std::string serialize(const State& state, int selected, bool spectators) {
             writeStandings(json, tournament.groupStandings(group));
         }
         json << "],\"rounds\":[";
-        const auto& rounds = tournament.rounds();
+        const std::vector<std::vector<brackets::Match>>& rounds = tournament.rounds();
         for (std::size_t j = 0; j < rounds.size(); ++j) {
             if (j > 0) json << ',';
             json << '[';
             for (std::size_t k = 0; k < rounds[j].size(); ++k) {
                 if (k > 0) json << ',';
-                const auto& match = rounds[j][k];
+                const brackets::Match& match = rounds[j][k];
                 json << "{\"id\":" << match.id << ",\"first\":" << match.first
                      << ",\"second\":" << match.second << ",\"winner\":" << match.winner
                      << ",\"score\":";
@@ -147,4 +147,4 @@ std::string serialize(const State& state, int selected, bool spectators) {
     return json.str();
 }
 
-} // namespace board
+} 

@@ -4,6 +4,19 @@
 #include <stdexcept>
 
 namespace brackets {
+namespace {
+
+std::string resultSignature(const Match& item) {
+    std::string value = std::to_string(item.id) + ":" + std::to_string(item.first) + ":" +
+                        std::to_string(item.second);
+    if (item.score) value += ":" + std::to_string(item.score->first) + ":" + std::to_string(item.score->second);
+    if (item.technical) value += ":T";
+    for (const Score& game : item.games)
+        value += ":" + std::to_string(game.first) + "/" + std::to_string(game.second);
+    return value;
+}
+
+} // namespace
 
 void Tournament::validateScore(const Match& match, Score score) const {
     if (score.first < 0 || score.second < 0 || score.first > 999 || score.second > 999)
@@ -14,7 +27,7 @@ void Tournament::validateScore(const Match& match, Score score) const {
         throw std::invalid_argument("Счёт для этого матча сейчас недоступен.");
 }
 
-std::pair<std::size_t, std::size_t> Tournament::locate(int matchId) const {
+Tournament::MatchPosition Tournament::locate(int matchId) const {
     for (std::size_t round = 0; round < rounds_.size(); ++round) {
         for (std::size_t i = 0; i < rounds_[round].size(); ++i) {
             if (rounds_[round][i].id == matchId) return {round, i};
@@ -24,13 +37,14 @@ std::pair<std::size_t, std::size_t> Tournament::locate(int matchId) const {
 }
 
 const Match& Tournament::match(int id) const {
-    const auto [round, index] = locate(id);
-    return rounds_[round][index];
+    const MatchPosition position = locate(id);
+    return rounds_[position.round][position.index];
 }
 
 void Tournament::restoreScore(int matchId, Score score, bool technical) {
-    const auto [round, index] = locate(matchId);
-    auto& match = rounds_[round][index];
+    const MatchPosition location = locate(matchId);
+    const std::size_t round = location.round, index = location.index;
+    Match& match = rounds_[round][index];
     validateScore(match, score);
     if (match.score) throw std::invalid_argument("Счёт уже внесён. Откройте редактирование.");
     match.score = score;
@@ -47,7 +61,7 @@ void Tournament::recordScore(int matchId, Score score) {
 }
 
 void Tournament::correctScore(int matchId, Score score, const std::string& confirmation) {
-    const auto& current = match(matchId);
+    const Match& current = match(matchId);
     if (!current.score) throw std::invalid_argument("У матча пока нет результата.");
     if (bestOf_ > 1 && current.group < 0)
         throw std::invalid_argument("Введите результаты отдельных игр серии.");
@@ -55,55 +69,49 @@ void Tournament::correctScore(int matchId, Score score, const std::string& confi
 }
 
 std::pair<std::string, std::vector<int>> Tournament::resultImpact(int matchId, std::optional<Score> score) const {
-    const auto [round, index] = locate(matchId);
-    const auto& current = rounds_[round][index];
+    const MatchPosition location = locate(matchId);
+    const std::size_t round = location.round, index = location.index;
+    const Match& current = rounds_[round][index];
     if (score) validateScore(current, *score);
     const int winner = !score || score->first == score->second ? -1 :
         score->first > score->second ? current.first : current.second;
-    const auto signature = [](const Match& item) {
-        std::string value = std::to_string(item.id) + ":" + std::to_string(item.first) + ":" +
-                            std::to_string(item.second);
-        if (item.score) value += ":" + std::to_string(item.score->first) + ":" + std::to_string(item.score->second);
-        if (item.technical) value += ":T";
-        for (const auto& game : item.games)
-            value += ":" + std::to_string(game.first) + "/" + std::to_string(game.second);
-        return value;
-    };
     std::string token;
-    if (current.score || !current.games.empty()) token = signature(current);
+    if (current.score || !current.games.empty()) token = resultSignature(current);
     std::vector<int> affected;
     if (round < groupRounds_ && rounds_.size() > groupRounds_) {
-        auto changed = *this;
-        auto& next = changed.rounds_[round][index];
+        Tournament changed = *this;
+        Match& next = changed.rounds_[round][index];
         next.score = score;
         next.winner = winner;
         if (qualifiers() != changed.qualifiers())
-            for (auto r = groupRounds_; r < rounds_.size(); ++r)
-                for (const auto& item : rounds_[r]) affected.push_back(item.id);
+            for (std::size_t r = groupRounds_; r < rounds_.size(); ++r)
+                for (const Match& item : rounds_[r]) affected.push_back(item.id);
     } else if (format_ != Format::roundRobin && round >= groupRounds_ && current.winner != winner) {
-        auto position = index;
-        for (auto next = round + 1; next < rounds_.size(); ++next) {
+        std::size_t position = index;
+        for (std::size_t next = round + 1; next < rounds_.size(); ++next) {
             position /= 2;
             affected.push_back(rounds_[next][position].id);
         }
     }
     for (int id : affected) {
-        const auto& item = match(id);
-        if (item.score || !item.games.empty()) token += "," + signature(item);
+        const Match& item = match(id);
+        if (item.score || !item.games.empty()) token += "," + resultSignature(item);
     }
     return {std::move(token), std::move(affected)};
 }
 
 void Tournament::applyResult(int matchId, std::optional<Score> score, std::vector<Score> games,
                              bool technical, const std::string& confirmation) {
-    const auto [round, index] = locate(matchId);
-    auto& current = rounds_[round][index];
+    const MatchPosition location = locate(matchId);
+    const std::size_t round = location.round, index = location.index;
+    Match& current = rounds_[round][index];
     if (current.first < 0 || current.second < 0)
         throw std::invalid_argument("Сначала определите обоих участников матча.");
     const int winner = !score || score->first == score->second ? -1 :
         score->first > score->second ? current.first : current.second;
-    const auto [token, affected] = resultImpact(matchId, score);
-    if (token != confirmation)
+    const std::pair<std::string, std::vector<int>> impact = resultImpact(matchId, score);
+    const std::vector<int>& affected = impact.second;
+    if (impact.first != confirmation)
         throw std::invalid_argument("Сетка изменилась. Обновите страницу и проверьте результаты.");
     current.score = score;
     current.games = std::move(games);
@@ -116,12 +124,14 @@ void Tournament::applyResult(int matchId, std::optional<Score> score, std::vecto
             rounds_.resize(groupRounds_);
         }
         buildPlayoff();
-        for (auto& [id, schedule] : schedules)
-            if (rounds_.size() > groupRounds_) scheduleMatch(id, std::move(schedule));
+        if (rounds_.size() > groupRounds_) {
+            for (std::pair<int, Schedule>& fixture : schedules)
+                scheduleMatch(fixture.first, std::move(fixture.second));
+        }
     } else {
-        auto position = index;
-        for (auto next = round + 1; next <= round + affected.size(); ++next) {
-            auto& dependent = rounds_[next][position / 2];
+        std::size_t position = index;
+        for (std::size_t next = round + 1; next <= round + affected.size(); ++next) {
+            Match& dependent = rounds_[next][position / 2];
             if (position % 2 == 0) dependent.first = -1;
             else dependent.second = -1;
             dependent.score.reset();
@@ -145,4 +155,4 @@ void Tournament::forfeit(int matchId, int winner, const std::string& confirmatio
     applyResult(matchId, forfeitScore(match(matchId), winner), {}, true, confirmation);
 }
 
-} // namespace brackets
+} 

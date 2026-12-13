@@ -55,7 +55,7 @@ private:
             stopping_ = true;
         }
         ready_.notify_all();
-        for (auto& worker : workers_) worker.join();
+        for (std::thread& worker : workers_) worker.join();
     }
 
     std::function<void(Handle)> process_;
@@ -66,4 +66,4 @@ private:
     bool stopping_ = false;
 };
 
-} // namespace http
+} 

@@ -93,7 +93,7 @@ constexpr const char* operationsSchema = R"sql(
     PRAGMA user_version=3;
 )sql";
 
-} // namespace
+} 
 
 void upgradeSchema(sqlite3* db, int version) {
     if (version == 0) execute(db, schema);
@@ -101,4 +101,4 @@ void upgradeSchema(sqlite3* db, int version) {
     if (version < 3) execute(db, operationsSchema);
 }
 
-} // namespace brackets
+} 

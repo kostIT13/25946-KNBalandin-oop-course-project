@@ -1,7 +1,6 @@
 #include "actions.hpp"
 #include "conflicts.hpp"
 #include "json.hpp"
-
 #include <algorithm>
 #include <charconv>
 #include <sstream>
@@ -14,26 +13,27 @@ using namespace brackets;
 
 int number(const std::string& value) {
     int result = 0;
-    const auto parsed = std::from_chars(value.data(), value.data() + value.size(), result);
+    const std::from_chars_result parsed = std::from_chars(value.data(), value.data() + value.size(), result);
     if (parsed.ec != std::errc{} || parsed.ptr != value.data() + value.size())
         throw std::invalid_argument("Введите целое число.");
     return result;
 }
 
 std::string optional(const http::Form& form, const char* key, const char* fallback = "") {
-    const auto found = form.find(key);
+    const http::Form::const_iterator found = form.find(key);
     return found == form.end() ? fallback : found->second;
 }
 
 std::string field(const http::Form& form, const char* key) {
-    const auto found = form.find(key);
+    const http::Form::const_iterator found = form.find(key);
     if (found == form.end()) throw std::invalid_argument("Заполните все поля.");
     return found->second;
 }
 
 template <typename Record>
 Record& findById(std::vector<Record>& records, int id, const char* message) {
-    const auto found = std::find_if(records.begin(), records.end(), [&](const Record& item) { return item.id == id; });
+    const typename std::vector<Record>::iterator found =
+        std::find_if(records.begin(), records.end(), [&](const Record& item) { return item.id == id; });
     if (found == records.end()) throw std::invalid_argument(message);
     return *found;
 }
@@ -63,13 +63,13 @@ Draw tournamentDraw(const std::string& value) {
 }
 
 Participant entryFor(State& state, const http::Form& form) {
-    const auto kind = entryKind(field(form, "kind"));
+    const EntryKind kind = entryKind(field(form, "kind"));
     const int entry = number(field(form, "entry"));
     if (kind == EntryKind::player) {
-        const auto& player = findById(state.players, entry, "Игрок не найден.");
+        const Player& player = findById(state.players, entry, "Игрок не найден.");
         return {player.name, kind, player.id};
     }
-    const auto& team = findById(state.teams, entry, "Команда не найдена.");
+    const Team& team = findById(state.teams, entry, "Команда не найдена.");
     return {team.name, kind, team.id};
 }
 
@@ -81,7 +81,7 @@ std::vector<Score> readGames(const http::Form& form) {
     std::istringstream input(field(form, "games"));
     std::vector<Score> games;
     for (std::string game; std::getline(input, game, ',');) {
-        const auto split = game.find(':');
+        const std::size_t split = game.find(':');
         if (split == std::string::npos || games.size() == 5)
             throw std::invalid_argument("Проверьте счёт игр серии.");
         games.push_back({number(game.substr(0, split)), number(game.substr(split + 1))});
@@ -90,7 +90,7 @@ std::vector<Score> readGames(const http::Form& form) {
 }
 
 int forfeitWinner(const Match& match, const http::Form& form) {
-    const auto side = field(form, "side");
+    const std::string side = field(form, "side");
     if (side == "1") return match.first;
     if (side == "2") return match.second;
     throw std::invalid_argument("Выберите победителя матча.");
@@ -100,55 +100,65 @@ std::string scoreText(const std::optional<Score>& score) {
     return score ? std::to_string(score->first) + ":" + std::to_string(score->second) : "нет результата";
 }
 
+int logChange(TournamentStore& store, const std::string& actor, int id, const std::string& summary) {
+    store.log(id, actor, summary);
+    return id;
+}
+
+std::string describeSchedule(const Schedule& item) {
+    if (item.time.empty() && item.venue.empty()) return "без назначения";
+    return item.time + " " + item.venue + " (" + std::to_string(item.minutes) + " мин)";
+}
+
 std::string updateResult(Tournament& tournament, const http::Form& form, const std::string& action) {
     const int id = number(field(form, "match"));
-    const auto old = tournament.match(id);
-    const auto confirmation = optional(form, "confirmation");
-    const auto games = action == "series" ? readGames(form) : std::vector<Score>{};
+    const Match old = tournament.match(id);
+    const std::string confirmation = optional(form, "confirmation");
+    const std::vector<Score> games = action == "series" ? readGames(form) : std::vector<Score>{};
     const int winner = action == "forfeit" ? forfeitWinner(old, form) : -1;
-    const auto score = action == "series" ? tournament.seriesScore(games) :
+    const std::optional<Score> score = action == "series" ? tournament.seriesScore(games) :
                        action == "forfeit" ? tournament.forfeitScore(old, winner) : readScore(form);
-    const auto impact = tournament.resultImpact(id, score);
+    const std::pair<std::string, std::vector<int>> impact = tournament.resultImpact(id, score);
     std::string reset;
     for (int dependent : impact.second) {
-        const auto& item = tournament.match(dependent);
+        const Match& item = tournament.match(dependent);
         if (item.score || !item.games.empty()) reset += " #" + std::to_string(dependent + 1);
     }
     if (action == "score") tournament.recordScore(id, *score);
     else if (action == "correct_score") tournament.correctScore(id, *score, confirmation);
     else if (action == "series") tournament.saveSeries(id, games, confirmation);
     else tournament.forfeit(id, winner, confirmation);
-    auto label = action == "forfeit" ? "Технический результат" : action == "series" ? "Серия" : "Счёт";
-    auto summary = std::string(label) + " матча №" + std::to_string(id + 1) + " · " +
+    const char* label = action == "forfeit" ? "Технический результат" : action == "series" ? "Серия" : "Счёт";
+    std::string summary = std::string(label) + " матча №" + std::to_string(id + 1) + " · " +
                    scoreText(old.score) + " → " + scoreText(score);
     if (action == "series") {
         summary += " · игр " + std::to_string(games.size());
-        for (const auto& game : games) summary += " " + scoreText(game);
+        for (const Score& game : games) summary += " " + scoreText(game);
     }
     if (!reset.empty()) summary += " · сброшены матчи" + reset;
     return summary;
 }
 
-} // namespace
+} 
 
 bool previewRequest(const http::Form& form) {
     return optional(form, "action") == "preview_result";
 }
 
 std::string previewResult(State& state, const http::Form& form) {
-    const auto& record = tournamentFor(state, form);
+    const TournamentRecord& record = tournamentFor(state, form);
     if (record.archived) throw std::invalid_argument("Сначала восстановите турнир из архива.");
-    const auto& tournament = record.tournament;
+    const Tournament& tournament = record.tournament;
     const int id = number(field(form, "match"));
-    const auto intent = field(form, "intent");
-    const auto& old = tournament.match(id);
-    const auto score = intent == "series" ? tournament.seriesScore(readGames(form)) :
+    const std::string intent = field(form, "intent");
+    const Match& old = tournament.match(id);
+    const std::optional<Score> score = intent == "series" ? tournament.seriesScore(readGames(form)) :
         intent == "forfeit" ? tournament.forfeitScore(old, forfeitWinner(old, form)) : readScore(form);
-    const auto [confirmation, matches] = tournament.resultImpact(id, score);
-    auto body = "{\"confirmation\":" + jsonString(confirmation) + ",\"affected\":[";
+    const std::pair<std::string, std::vector<int>> impact = tournament.resultImpact(id, score);
+    std::string body = "{\"confirmation\":" + jsonString(impact.first) + ",\"affected\":[";
     bool first = true;
-    for (int dependent : matches) {
-        const auto& item = tournament.match(dependent);
+    for (int dependent : impact.second) {
+        const Match& item = tournament.match(dependent);
         if (!item.score && item.games.empty()) continue;
         if (!first) body += ',';
         first = false;
@@ -158,73 +168,69 @@ std::string previewResult(State& state, const http::Form& form) {
 }
 
 int applyChange(TournamentStore& store, State& state, const http::Form& form) {
-    const auto action = field(form, "action");
-    auto actor = optional(form, "actor", "Локальный организатор");
+    const std::string action = field(form, "action");
+    std::string actor = optional(form, "actor", "Локальный организатор");
     if (actor.empty()) actor = "Локальный организатор";
     actor = checkedName(std::move(actor), 50);
-    const auto finish = [&](int id, const std::string& summary) {
-        store.log(id, actor, summary);
-        return id;
-    };
     if (action == "create" || action == "copy") {
         if (state.tournaments.size() >= 100) throw std::invalid_argument("Достигнут лимит турниров.");
-        const auto name = field(form, "name");
+        const std::string name = field(form, "name");
         if (action == "copy") {
-            const auto& original = tournamentFor(state, form).tournament;
+            const Tournament& original = tournamentFor(state, form).tournament;
             Tournament copy(name, original.kind(), original.format(), original.groupCount(), original.bestOf());
-            for (auto entry : original.participants()) {
+            for (Participant entry : original.participants()) {
                 entry.withdrawn = false;
                 copy.addParticipant(std::move(entry));
             }
-            return finish(store.saveTournament(0, copy), "Скопирован турнир «" + original.name() + "»");
+            return logChange(store, actor, store.saveTournament(0, copy), "Скопирован турнир «" + original.name() + "»");
         }
         Tournament tournament(name, entryKind(optional(form, "kind", "player")),
             tournamentFormat(optional(form, "format", "knockout")), number(optional(form, "groups", "2")),
             number(optional(form, "best_of", "1")));
-        return finish(store.saveTournament(0, tournament), "Создан турнир «" + tournament.name() + "»");
+        return logChange(store, actor, store.saveTournament(0, tournament), "Создан турнир «" + tournament.name() + "»");
     }
     if (action == "create_player" || action == "create_team") {
-        const auto entry = store.createEntry(action == "create_player" ? EntryKind::player : EntryKind::team,
+        const Participant entry = store.createEntry(action == "create_player" ? EntryKind::player : EntryKind::team,
                                             field(form, "name"));
-        return finish(0, "Добавлена запись в справочник · " + entry.name);
+        return logChange(store, actor, 0, "Добавлена запись в справочник · " + entry.name);
     }
     if (action == "roster_add" || action == "roster_remove" || action == "roster_replace") {
-        const auto& team = findById(state.teams, number(field(form, "team")), "Команда не найдена.");
-        const auto& player = findById(state.players, number(field(form, "player")), "Игрок не найден.");
+        const Team& team = findById(state.teams, number(field(form, "team")), "Команда не найдена.");
+        const Player& player = findById(state.players, number(field(form, "player")), "Игрок не найден.");
         if (action == "roster_replace") {
-            const auto& replacement = findById(state.players, number(field(form, "replacement")), "Игрок не найден.");
+            const Player& replacement = findById(state.players, number(field(form, "replacement")), "Игрок не найден.");
             if (std::find(team.members.begin(), team.members.end(), player.id) == team.members.end() ||
                 std::find(team.members.begin(), team.members.end(), replacement.id) != team.members.end())
                 throw std::invalid_argument("Состав изменился. Обновите список игроков.");
             store.changeRoster(team.id, player.id, false);
             store.changeRoster(team.id, replacement.id, true);
-            return finish(0, team.name + " · замена " + player.name + " → " + replacement.name);
+            return logChange(store, actor, 0, team.name + " · замена " + player.name + " → " + replacement.name);
         }
         store.changeRoster(team.id, player.id, action == "roster_add");
-        return finish(0, team.name + (action == "roster_add" ? " · добавлен игрок " : " · убран игрок ") + player.name);
+        return logChange(store, actor, 0, team.name + (action == "roster_add" ? " · добавлен игрок " : " · убран игрок ") + player.name);
     }
-    auto& record = tournamentFor(state, form);
+    TournamentRecord& record = tournamentFor(state, form);
     const int id = record.id;
-    auto& tournament = record.tournament;
+    Tournament& tournament = record.tournament;
     if (action == "archive" || action == "restore") {
         if (action == "archive" && !tournament.finished())
             throw std::invalid_argument("В архив можно перенести завершённый турнир.");
         store.archive(id, action == "archive");
-        return finish(id, action == "archive" ? "Турнир отправлен в архив" : "Турнир восстановлен из архива");
+        return logChange(store, actor, id, action == "archive" ? "Турнир отправлен в архив" : "Турнир восстановлен из архива");
     }
     if (record.archived) throw std::invalid_argument("Сначала восстановите турнир из архива.");
     std::string summary;
     if (action == "add" || action == "enroll") {
-        auto entry = action == "add" ? store.createEntry(tournament.kind(), field(form, "name")) : entryFor(state, form);
+        Participant entry = action == "add" ? store.createEntry(tournament.kind(), field(form, "name")) : entryFor(state, form);
         summary = "Заявлен участник · " + entry.name;
         tournament.addParticipant(std::move(entry));
     } else if (action == "replace") {
-        auto entry = entryFor(state, form);
-        const auto name = field(form, "name");
+        Participant entry = entryFor(state, form);
+        const std::string name = field(form, "name");
         summary = "Замена участника · " + name + " → " + entry.name;
         tournament.replaceParticipant(name, std::move(entry));
     } else if (action == "remove" || action == "withdraw" || action == "move") {
-        const auto name = field(form, "name");
+        const std::string name = field(form, "name");
         if (action == "remove") tournament.removeParticipant(name);
         else if (action == "withdraw") tournament.withdrawParticipant(name);
         else tournament.moveParticipant(name, number(field(form, "direction")));
@@ -236,27 +242,24 @@ int applyChange(TournamentStore& store, State& state, const http::Form& form) {
         summary = updateResult(tournament, form, action);
     } else if (action == "schedule") {
         const int match = number(field(form, "match"));
-        const auto old = tournament.match(match).schedule;
+        const Schedule old = tournament.match(match).schedule;
         tournament.scheduleMatch(match, {field(form, "time"), field(form, "venue"),
             number(optional(form, "minutes", "60"))});
-        const auto conflicts = scheduleConflicts(state, record, match);
+        const std::vector<std::string> conflicts = scheduleConflicts(state, record, match);
         if (!conflicts.empty()) {
             std::string message = "Конфликт расписания: ";
-            for (const auto& conflict : conflicts) message += conflict + ". ";
+            for (const std::string& conflict : conflicts) message += conflict + ". ";
             if (optional(form, "override") != message) throw std::invalid_argument(message);
         }
-        const auto& schedule = tournament.match(match).schedule;
-        const auto describe = [](const Schedule& item) {
-            if (item.time.empty() && item.venue.empty()) return std::string("без назначения");
-            return item.time + " " + item.venue + " (" + std::to_string(item.minutes) + " мин)";
-        };
-        summary = "Расписание матча №" + std::to_string(match + 1) + " · " + describe(old) + " → " + describe(schedule);
+        const Schedule& schedule = tournament.match(match).schedule;
+        summary = "Расписание матча №" + std::to_string(match + 1) + " · " +
+                  describeSchedule(old) + " → " + describeSchedule(schedule);
         if (!conflicts.empty()) summary += " · конфликт подтверждён";
     } else {
         throw std::invalid_argument("Неизвестное действие.");
     }
     store.saveTournament(id, tournament);
-    return finish(id, summary);
+    return logChange(store, actor, id, summary);
 }
 
 } // namespace board

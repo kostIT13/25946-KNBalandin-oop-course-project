@@ -59,4 +59,4 @@ private:
 
 void upgradeSchema(sqlite3* db, int version);
 
-} // namespace brackets
+} 

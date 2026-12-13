@@ -23,6 +23,7 @@ namespace {
 
 #ifdef _WIN32
 using Handle = SOCKET;
+using SocketIoSize = int;
 constexpr Handle invalid = INVALID_SOCKET;
 void closeSocket(Handle socket) { closesocket(socket); }
 
@@ -37,6 +38,7 @@ public:
 };
 #else
 using Handle = int;
+using SocketIoSize = ssize_t;
 constexpr Handle invalid = -1;
 void closeSocket(Handle socket) { close(socket); }
 #endif
@@ -76,27 +78,27 @@ void reply(Handle socket, const Response& response) {
 #else
         constexpr int sendFlags = 0;
 #endif
-        const auto count = send(socket, output.data() + sent,
+        const SocketIoSize count = send(socket, output.data() + sent,
             static_cast<int>(std::min<std::size_t>(8192, output.size() - sent)), sendFlags);
         if (count <= 0) return;
         sent += static_cast<std::size_t>(count);
     }
 }
 
-Response process(Handle socket, unsigned short port, bool spectators,
-                 const std::function<Response(const Request&)>& handler) {
-    std::string data;
+bool receive(Handle socket, std::string& data) {
     char buffer[4096];
-    auto read = [&]() {
-        const auto count = recv(socket, buffer, sizeof(buffer), 0);
-        if (count <= 0) return false;
-        data.append(buffer, static_cast<std::size_t>(count));
-        return true;
-    };
+    const SocketIoSize count = recv(socket, buffer, sizeof(buffer), 0);
+    if (count <= 0) return false;
+    data.append(buffer, static_cast<std::size_t>(count));
+    return true;
+}
+
+Response process(Handle socket, unsigned short port, bool spectators, const std::function<Response(const Request&)>& handler) {
+    std::string data;
     std::size_t end;
     while ((end = data.find("\r\n\r\n")) == std::string::npos) {
         if (data.size() > 16384) return plain(413, "Headers too large");
-        if (!read()) return plain(400, "Incomplete request");
+        if (!receive(socket, data)) return plain(400, "Incomplete request");
     }
     if (end > 16384) return plain(413, "Headers too large");
     std::istringstream headers(data.substr(0, end));
@@ -110,42 +112,42 @@ Response process(Handle socket, unsigned short port, bool spectators,
     std::map<std::string, std::string> fields;
     while (std::getline(headers, line)) {
         if (!line.empty() && line.back() == '\r') line.pop_back();
-        const auto colon = line.find(':');
+        const std::size_t colon = line.find(':');
         if (colon == 0 || colon == std::string::npos) return plain(400, "Malformed header");
-        auto key = line.substr(0, colon);
+        std::string key = line.substr(0, colon);
         std::transform(key.begin(), key.end(), key.begin(),
                        [](unsigned char ch) { return static_cast<char>(std::tolower(ch)); });
-        const auto begin = line.find_first_not_of(" \t", colon + 1);
-        auto value = begin == std::string::npos ? std::string{} :
+        const std::size_t begin = line.find_first_not_of(" \t", colon + 1);
+        std::string value = begin == std::string::npos ? std::string{} :
             line.substr(begin, line.find_last_not_of(" \t") - begin + 1);
         if (!fields.emplace(std::move(key), std::move(value)).second)
             return plain(400, "Duplicate header");
     }
-    const auto suffix = ":" + std::to_string(port);
-    const auto host = fields["host"];
+    const std::string suffix = ":" + std::to_string(port);
+    const std::string host = fields["host"];
     in_addr address{};
     const bool hasPort = host.size() > suffix.size() && host.compare(host.size() - suffix.size(), suffix.size(), suffix) == 0;
-    const auto ip = hasPort ? host.substr(0, host.size() - suffix.size()) : "";
+    const std::string ip = hasPort ? host.substr(0, host.size() - suffix.size()) : "";
     if (host != "127.0.0.1" + suffix && host != "localhost" + suffix &&
         !(spectators && inet_pton(AF_INET, ip.c_str(), &address) == 1))
         return plain(403, "Use the local application address");
     if (fields.count("transfer-encoding")) return plain(400, "Unsupported body framing");
-    if (request.method != "GET" && request.method != "POST")
-        return plain(405, "Unsupported method");
-    if (spectators && request.method != "GET") return plain(405, "Read-only spectator service");
     std::size_t length = 0;
-    if (const auto found = fields.find("content-length"); found != fields.end()) {
-        const auto& value = found->second;
-        const auto result = std::from_chars(value.data(), value.data() + value.size(), length);
+    if (const std::map<std::string, std::string>::const_iterator found = fields.find("content-length"); found != fields.end()) {
+        const std::string& value = found->second;
+        const std::from_chars_result result = std::from_chars(value.data(), value.data() + value.size(), length);
         if (result.ec != std::errc{} || result.ptr != value.data() + value.size())
             return plain(400, "Invalid content length");
     }
     if (length > 4096) return plain(413, "Body too large");
+    const std::size_t offset = end + 4;
+    while (data.size() < offset + length)
+        if (!receive(socket, data)) return plain(400, "Incomplete body");
+    if (request.method != "GET" && request.method != "POST")
+        return plain(405, "Unsupported method");
+    if (spectators && request.method != "GET") return plain(405, "Read-only spectator service");
     if (request.method == "POST" && fields["content-type"] != "application/x-tournament-form")
         return plain(415, "Unsupported content type");
-    const auto offset = end + 4;
-    while (data.size() < offset + length)
-        if (!read()) return plain(400, "Incomplete body");
     request.body = data.substr(offset, length);
     return handler(request);
 }
@@ -172,13 +174,13 @@ std::string decode(const std::string& value) {
     return decoded;
 }
 
-} // namespace
+} 
 
 Form readForm(const std::string& body) {
     Form fields;
     std::istringstream input(body);
     for (std::string pair; std::getline(input, pair, '&');) {
-        const auto equal = pair.find('=');
+        const std::size_t equal = pair.find('=');
         if (equal == std::string::npos ||
             !fields.emplace(decode(pair.substr(0, equal)), decode(pair.substr(equal + 1))).second)
             throw std::invalid_argument("Некорректные данные формы.");
@@ -201,14 +203,14 @@ void serve(unsigned short port, bool spectators, const std::function<Response(co
         throw std::runtime_error("Cannot listen on port " + std::to_string(port));
     std::cout << (spectators ? "Spectator view: " : "Tournament Board: ")
               << "http://127.0.0.1:" << port << "/\n" << std::flush;
-    const auto serveClient = [&](Handle handle) {
+    ConnectionPool<Handle> connections([&](Handle handle) {
         Socket client(handle);
 #ifdef _WIN32
         const DWORD timeout = 3000;
-        const auto* setting = reinterpret_cast<const char*>(&timeout);
+        const char* setting = reinterpret_cast<const char*>(&timeout);
 #else
         const timeval timeout{3, 0};
-        const auto* setting = &timeout;
+        const timeval* setting = &timeout;
 #endif
         setsockopt(client.get(), SOL_SOCKET, SO_RCVTIMEO, setting, sizeof(timeout));
         setsockopt(client.get(), SOL_SOCKET, SO_SNDTIMEO, setting, sizeof(timeout));
@@ -218,13 +220,12 @@ void serve(unsigned short port, bool spectators, const std::function<Response(co
             std::cerr << error.what() << '\n';
             reply(client.get(), plain(500, "Не удалось выполнить запрос."));
         }
-    };
-    ConnectionPool<Handle> connections(serveClient);
+    });
     while (true) {
-        const auto client = accept(listener.get(), nullptr, nullptr);
+        const Handle client = accept(listener.get(), nullptr, nullptr);
         if (client == invalid) throw std::runtime_error("Cannot accept connection");
         if (!connections.enqueue(client)) closeSocket(client);
     }
 }
 
-} // namespace http
+} 

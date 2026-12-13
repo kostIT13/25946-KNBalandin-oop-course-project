@@ -12,7 +12,6 @@ enum class EntryKind { legacy, player, team };
 enum class Format { knockout, roundRobin, groups };
 enum class Draw { ordered, random, seeded };
 
-/// An ordered tournament entry with an optional link to the player or team directory.
 struct Participant {
     std::string name;
     EntryKind kind = EntryKind::legacy;
@@ -20,35 +19,31 @@ struct Participant {
     bool withdrawn = false;
 };
 
-/// The score of a single game or completed match, in entrant order.
 struct Score {
     int first;
     int second;
 };
 
-/// Fixture details with a local timestamp and a duration in minutes.
 struct Schedule {
     std::string time;
     std::string venue;
     int minutes = 60;
 };
 
-/// A generated fixture whose entrant indexes refer to the tournament's ordered entries.
 struct Match {
     explicit Match(int id, int first = -1, int second = -1, int group = -1)
         : id(id), first(first), second(second), group(group) {}
     int id;
     int first = -1;
     int second = -1;
-    int winner = -1; ///< Unset when undecided or drawn.
+    int winner = -1; 
     std::optional<Score> score;
     Schedule schedule;
-    int group = -1; ///< Zero-based group index, or -1 outside the group stage.
+    int group = -1; 
     bool technical = false;
     std::vector<Score> games;
 };
 
-/// Derived ranking and totals for a participant. A zero place means there is no rank yet.
 struct Standing {
     int participant;
     int place = 0;
@@ -61,12 +56,6 @@ struct Standing {
     int points() const { return wins * 3 + draws; }
 };
 
-/**
- * Owns entries, generated fixtures, and competition rules for a single tournament.
- *
- * A draft is editable until the draw starts. Result updates may propagate through
- * elimination rounds or rebuild playoffs if the group qualifiers change.
- */
 class Tournament {
 public:
     explicit Tournament(std::string name, EntryKind kind = EntryKind::legacy,
@@ -76,20 +65,13 @@ public:
     void removeParticipant(const std::string& name);
     void moveParticipant(const std::string& name, int direction);
     void withdrawParticipant(const std::string& name);
-    /// Validate the replacement before changing the entry at its existing position.
     void replaceParticipant(const std::string& name, Participant replacement);
-    /// Generate fixtures, shuffling the stored entry order for a random draw.
     void start(Draw draw = Draw::ordered);
-    /// Rebuild fixtures from the persisted order without drawing a second time.
     void restoreBracket(Draw draw);
     void recordScore(int matchId, Score score);
-    /// Correct a completed match using the confirmation from resultImpact().
     void correctScore(int matchId, Score score, const std::string& confirmation);
-    /// Save a partial or completed playoff series and derive its match score.
     void saveSeries(int matchId, std::vector<Score> games, const std::string& confirmation);
-    /// Record a technical win for the given participant index.
     void forfeit(int matchId, int winner, const std::string& confirmation);
-    /// Replay one persisted score and reconstruct any dependent fixtures.
     void restoreScore(int matchId, Score score, bool technical);
     void restoreGames(int matchId, std::vector<Score> games);
     void scheduleMatch(int matchId, Schedule schedule);
@@ -116,10 +98,16 @@ public:
     const Match& match(int id) const;
 
 private:
+    struct MatchPosition {
+        std::size_t round;
+        std::size_t index;
+    };
+
     void validateParticipant(Participant& participant, const Participant* previous = nullptr) const;
-    std::pair<std::size_t, std::size_t> locate(int matchId) const;
+    MatchPosition locate(int matchId) const;
     void validateScore(const Match& match, Score score) const;
     void advance(std::size_t round, std::size_t match, int winner);
+    void prepareBracket(Draw draw, bool redraw);
     void buildKnockout();
     void buildRoundRobin();
     void addLeagueRounds(std::vector<int> positions, int group, int& id);
@@ -145,4 +133,4 @@ private:
 std::string checkedName(std::string name, std::size_t limit);
 std::vector<Tournament> loadLegacy(const std::filesystem::path& path);
 
-} // namespace brackets
+} 
